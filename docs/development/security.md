@@ -331,6 +331,14 @@ and DOMPurify 3.5.0 resolves [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories
 The frozen install passed the release age and provenance rules. Audit returned zero high
 or critical findings, six moderate and one low. No new advisory exceptions were added.
 
+The native container scan also identified vulnerable Debian packages in the pinned base.
+The runtime installs at least `1.5.2-6+deb12u3` for the four PAM packages,
+`1.5.4+dfsg2-5+deb12u1` for libzstd1, and `1:1.2.13.dfsg-1+deb12u1` for zlib1g
+from signed Bookworm repositories. The build checks each version, and both native image
+scans remain required. [PAM](https://security-tracker.debian.org/tracker/DLA-4941-1) ·
+[Zstandard](https://security-tracker.debian.org/tracker/DLA-4946-1) ·
+[zlib](https://security-tracker.debian.org/tracker/DLA-4951-1)
+
 Production images additionally remove picomatch from the pruned runtime tree. The common image
 smoke check asserts no picomatch package remains before exercising migrations, account bootstrap,
 backup and server readiness; native builds and scans must pass. No VMN request accepts a glob,

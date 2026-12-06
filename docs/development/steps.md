@@ -25,6 +25,10 @@ resume and compact controls, Telegram onboarding, points feedback, the shared wo
 and Dashboard agenda deduplication. No schema migration or new runtime dependency. The release dependency audit is recorded in
 [security.md §10](security.md#10-dependency--supply-chain-security).
 Test populated upgrades from the signed 0.17.3, 0.17.2, 0.17.1 and 0.10.1-beta.0 images.
+Release validation found outdated Debian PAM, Zstandard and zlib packages in the runtime image
+and a phone Undo notice overlapping a list menu. The image now requires the patched Debian packages,
+and list Undo stays below the list content. No permissions or data flow changed in these fixes.
+The local Vitest run passed 1,985 tests. Final image, browser and upgrade gates are pending.
 Keep the special 42nd release and dedication in place. Live Unraid deployment is separate.
 
 **Published owner release 80 (2026-11-22 Europe/Berlin): 0.17.3.**

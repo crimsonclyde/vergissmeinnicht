@@ -10,7 +10,7 @@ export interface Undoable {
 /**
  * Says what was just done and offers to take it back. A polite live region, so screen readers
  * announce it; it stays until it is dismissed or replaced by the next action — no countdown to race.
- * Sticks to the bottom of the page above the phone bar, without covering the last entries.
+ * Sits below the list content so all rows and actions remain reachable.
  */
 export function UndoNotice(props: { notice: Undoable | null; onDismiss: () => void }) {
   return (
