@@ -18,19 +18,29 @@ For every completed task, add a concise completion note, tests/checks performed,
 
 ## Current state — resume here
 
-**Owner release 81 plan (2026-12-06): 0.18.0.** Publish the stable tag `v0.18.0`
-after validation, using the existing signed image workflow for `0.18.0`, `0.18` and
-`latest`. The current checkout contains guided Procedure and scheduling authoring, Run
-resume and compact controls, Telegram onboarding, points feedback, the shared wordmark
-and Dashboard agenda deduplication. No schema migration or new runtime dependency. The release dependency audit is recorded in
-[security.md §10](security.md#10-dependency--supply-chain-security).
-Test populated upgrades from the signed 0.17.3, 0.17.2, 0.17.1 and 0.10.1-beta.0 images.
-Release validation found outdated Debian PAM, Zstandard and zlib packages in the runtime image.
-The image now requires the patched Debian packages. List Undo stays below the list content.
-The mobile accessibility check returns to the list heading after scrolling to a completed item.
-No permissions or data flow changed in these fixes.
-The local Vitest run passed 1,985 tests. Final image, browser and upgrade gates are pending.
-Keep the special 42nd release and dedication in place. Live Unraid deployment is separate.
+**Published owner release 81 (2026-12-06 Europe/Berlin): 0.18.0.**
+Stable tag `v0.18.0` points to `f2c814c832d8131f59726963fdbd4b0489ca709e`.
+The release includes one-step-at-a-time Procedure and Reminder authoring with direct edits,
+Calendar entry creation, consistent Run resume and compact actions, Telegram pairing guidance,
+inline List points, lifetime milestones, the shared VMN wordmark and Dashboard agenda deduplication.
+List Undo stays below the list content. There is no new database migration.
+
+[Main CI](https://github.com/crimsonclyde/vergissmeinnicht/actions/runs/47684290667)
+passed quality, both browser suites, and native amd64 and arm64 smoke tests and scans.
+Local checks include 1,985 Vitest tests, lint, typecheck, production build and the complete
+Chromium browser suite (43 passed, 3 skipped by design). [Release workflow](https://github.com/crimsonclyde/vergissmeinnicht/actions/runs/47684326843)
+signed the index, attested its CycloneDX SBOM, pulled the exact version and revision,
+and verified populated upgrades from 0.17.3, 0.17.2, 0.17.1 and 0.10.1-beta.0.
+Independent manifest inspection confirms **0.18.0**, **0.18** and **latest** resolve to
+`sha256:5278de8ba0b65b5b5b0b95ea05132d4732f3df7b7efd02fa9e6552c8b6fc471d`, with Linux amd64 and arm64 images.
+[GitHub Release](https://github.com/crimsonclyde/vergissmeinnicht/releases/tag/v0.18.0).
+
+**Security surface changed: dependencies only.** The release installs patched JavaScript
+dependencies and signed Debian runtime updates. Endpoint, credential and permission boundaries
+stay as documented. [Dependency review](security.md#10-dependency--supply-chain-security).
+Live Telegram pairing and physical device checks remain manual. Live Unraid deployment is
+separate. Owner count **81**, next **82**. The special 42nd release and dedication remain in history.
+Next upgrade predecessors are 0.18.0, 0.17.3 and 0.17.2 plus the 0.10.1-beta.0 long jump.
 
 **Published owner release 80 (2026-11-22 Europe/Berlin): 0.17.3.**
 Stable tag `v0.17.3` points to `5ed5f01e5f2b4e47746d6d939c0355164d6625e7`.
