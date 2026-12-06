@@ -123,38 +123,36 @@ function account(telegram: Telegram, options: { link?: string; serverAdmin?: boo
   );
 }
 
-const currentStep = (html: string) => /<li aria-current="step"[^>]*>(.*?)<\/li>/.exec(html)?.[1];
+const currentStep = (html: string) => /<h4[^>]*>(.*?)<\/h4>/.exec(html)?.[1];
 
 describe('Telegram connection (account)', () => {
   it('bot not configured on the server: says so, nothing to connect', () => {
     const html = account(UNAVAILABLE);
     expect(telegramStage(UNAVAILABLE)).toBe('unavailable');
     expect(html).toContain('Telegram is not set up on this server.');
-    expect(html).not.toContain('Connect Telegram</button>');
+    expect(html).not.toContain('Set up Telegram</button>');
     expect(currentStep(html)).toBeUndefined();
   });
 
-  it('available: shows the whole sequence with “Connect Telegram” as the current step', () => {
+  it('available: shows only the current setup step', () => {
     const html = account(READY);
     expect(telegramStage(READY)).toBe('ready');
-    expect(html).toContain('Telegram is available on this server.');
-    for (const step of ['Connect Telegram', 'Open Telegram and press Start', 'Come back here and confirm the chat', 'Connected — reminders arrive in Telegram']) {
-      expect(html).toContain(step);
+    expect(html).toContain('Get VMN reminders in your own Telegram chat.');
+    for (const step of ['Open Telegram and press Start', 'Confirm your chat', 'Connected — reminders arrive in Telegram']) {
+      expect(html).not.toContain(step);
     }
     expect(currentStep(html)).toContain('Connect Telegram');
-    expect(html).toMatch(/<button[^>]*>Connect Telegram<\/button>/);
+    expect(html).toMatch(/<button[^>]*>Set up Telegram<\/button>/);
     // No chat ID is ever typed in: the server learns the chat during pairing.
-    expect(html).toContain('no chat ID needed');
     expect(html).not.toContain('<input');
   });
 
-  it('pairing pending: link to the bot (once), waiting for Telegram, earlier step marked done', () => {
+  it('pairing pending: link to the bot (once), waiting for Telegram and instructions in the bot chat', () => {
     const link = 'https://t.me/VergissMeinNichtBot?start=abc';
     const html = account(WAITING, { link });
     expect(telegramStage(WAITING)).toBe('waiting');
     expect(currentStep(html)).toContain('Open Telegram and press Start');
-    expect(html).toContain('✓');
-    expect(html).toContain('(done)');
+    expect(html).toContain('Tap Start at the bottom of the chat, then return to this VMN tab.');
     expect(html).toContain(`href="${link.replaceAll('&', '&amp;')}"`);
     expect(html).toContain('Open Telegram</a>');
     expect(html).toContain('Waiting for Telegram…');
@@ -167,10 +165,10 @@ describe('Telegram connection (account)', () => {
   it('pairing claimed but not confirmed: asks to confirm the named chat, or “Not me”', () => {
     const html = account(CLAIMED);
     expect(telegramStage(CLAIMED)).toBe('claimed');
-    expect(currentStep(html)).toContain('Come back here and confirm the chat');
+    expect(currentStep(html)).toContain('Confirm your chat');
     expect(html).toContain('The Telegram chat “@ada” pressed Start and wants to receive your reminders.');
-    expect(html).toMatch(/<button[^>]*>Confirm<\/button>/);
-    expect(html).toMatch(/<button[^>]*>Not me<\/button>/);
+    expect(html).toMatch(/<button[^>]*>Yes, connect this chat<\/button>/);
+    expect(html).toMatch(/<button[^>]*>This isn’t my chat<\/button>/);
   });
 
   it('pairing confirmed: shows the safe label, reminders switch and Disconnect; no steps any more', () => {

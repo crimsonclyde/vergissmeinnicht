@@ -300,8 +300,8 @@ Checks:
 **Published in 0.16.1 (owner release 76).** Candidate/main CI and the signed-image release
 workflow passed, including native runtime-exclusion smoke checks/scans, the pinned mitigation
 guard, exact-image verification and all four populated upgrades. The remaining audit findings
-are the two existing moderate Hono advisories; the single mitigated picomatch disposition
-expires 2026-11-24 and remains guarded. No live installation was changed. Publication evidence
+were two moderate Hono advisories; the single mitigated picomatch disposition expired on
+2026-11-24 and is retired below. No live installation was changed. Publication evidence
 and the immutable image digest are in steps.md Current state.
 
 The renewed launch request is implemented with a mitigation rather than an unmodified vulnerable
@@ -314,20 +314,29 @@ unpatched package; deadline-bounded patched probes cover star/plus/wildcard/nest
 both with default options and recursion checks disabled, alongside ordinary positive/negative
 matches. This is a local fail-closed mitigation, not a claim of an upstream patched version.
 
-The single `audit.ignore` entry for GHSA-fc5q-39xc-vjpf is tied to this patch: CI first runs
-`deploy/check-picomatch-mitigation.ts`, which verifies the patch's SHA-256, the installed parser's
-SHA-256 through Vite/Vitest resolution, every resolved lockfile matcher edge and exact version,
-and the hostile-pattern probes. It expires on **2026-11-24 UTC**; an upstream upgrade, changed
-patch, missing patch or expired disposition fails closed and requires review/removal of the
-exception. The existing `--audit-level high` and every other advisory gate remain unchanged.
-Unscoped `--ignore-unfixable` and blanket high-severity suppression are not used.
+**2026-12-06 review for release 81:** GitHub [withdrew GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+on 2026-11-18. The public advisory and GitHub API confirm withdrawal. npm still lists 4.0.7
+as current. VMN removes the expired advisory ignore and its date gate. The lockfile version,
+reviewed local patch, installed parser checksum, dependency-edge verification and bounded
+behavior checks stay as hardening for build tooling. A locally unpatched or different
+version still fails CI. The high threshold audit runs without advisory exceptions. Runtime
+exclusion remains enforced by the image smoke test.
+
+The same release review pins three same-major transitive fixes. cross-spawn 7.1.1 resolves
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+[GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) and
+[GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f).
+minimatch 11.0.7 resolves [GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
+and DOMPurify 3.5.0 resolves [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j).
+The frozen install passed the release age and provenance rules. Audit returned zero high
+or critical findings, six moderate and one low. No new advisory exceptions were added.
 
 Production images additionally remove picomatch from the pruned runtime tree. The common image
 smoke check asserts no picomatch package remains before exercising migrations, account bootstrap,
 backup and server readiness; native builds and scans must pass. No VMN request accepts a glob,
 and no production functionality is added by this mitigation. Existing auth, roles, Map provider
 boundaries and private data flows are unchanged. Local lint/build/typechecks/full tests and
-exact-source CI evidence are tracked in steps.md; release 76 stays unpublished until gates pass.
+exact-source CI and publication evidence are tracked in steps.md.
 
 - [x] Use lockfile.
 - [x] Pin/review security-critical dependencies. (All versions pinned exactly with a committed lockfile; installed versions compared with the latest releases on 2026-09-29.)

@@ -241,7 +241,8 @@ export function ProcedureBuilder(props: {
   onOpenRun: (runId: string) => void;
 }) {
   const { workspaceId } = props;
-  const compact = useCompactLayout();
+  const phone = useCompactLayout();
+  const compact = phone || props.procedureId === null;
   const [phoneStage, setPhoneStage] = useState<'title' | 'outline' | 'review'>(props.procedureId === null ? 'title' : 'outline');
   const [pendingStep, setPendingStep] = useState<{ step: DraftStep; section: DraftSection; sectionIndex: number; index: number } | null>(null);
   const phoneHeading = useRef<HTMLHeadingElement>(null);
@@ -631,6 +632,7 @@ export function ProcedureBuilder(props: {
           <div className="phone-procedure-heading">
             <p className="muted">{t('builder.phoneProgress', { number: phoneStage === 'title' ? 1 : phoneStage === 'outline' ? 2 : 3 })}</p>
             <h2 ref={phoneHeading} tabIndex={-1}>{t(phoneStage === 'title' ? 'builder.phoneTitle' : phoneStage === 'outline' ? 'builder.phoneOutline' : 'builder.phoneReview')}</h2>
+            {saved !== null && phoneStage === 'outline' && <button type="button" onClick={() => setPhoneStage('review')}>{t('builder.phoneReview')}</button>}
             {phoneStage === 'outline' && open !== undefined && <p className="muted">{t('builder.phoneAddingTo', { title: sectionName(open) })}</p>}
           </div>
         )}
@@ -826,7 +828,7 @@ export function ProcedureBuilder(props: {
           { id: 'section', label: t('builder.addSection'), icon: 'addSection' as const, disabled: saving || !mayAddSection, onClick: () => setDialog({ kind: 'add-section' }) },
           { id: 'step', label: t('builder.phoneAddStep'), icon: 'addStep' as const, disabled: saving || open === undefined || total >= MAX_STEPS_PER_PROCEDURE, onClick: addPhoneStep },
         ] : []),
-      ]} primary={phoneStage === 'review' ? { id: 'save', label: t('builder.save'), icon: 'save', disabled: mayNotSave, onClick: () => void save() } : { id: 'next', label: t('common.next'), icon: 'forward', disabled: saving, onClick: nextPhone }} />}
+      ]} primary={phoneStage === 'review' || saved !== null ? { id: 'save', label: t('builder.save'), icon: 'save', disabled: mayNotSave, onClick: () => void save() } : { id: 'next', label: t('common.next'), icon: 'forward', disabled: saving, onClick: nextPhone }} />}
       {previewing && (
         <dialog ref={previewRef} className="dialog preview-dialog" aria-labelledby={previewHeadingId} onClose={() => setPreviewing(false)}>
           <div className="preview-head">

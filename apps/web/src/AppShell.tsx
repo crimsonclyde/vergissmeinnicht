@@ -287,6 +287,7 @@ function WorkspacePage(props: {
     case 'calendar':
       return (
         <Calendar
+          canCreateReminder={context.tools.includes('REMINDERS') && can('schedule.manage')}
           workspaceId={route.workspaceId}
           userId={props.user.id}
           canStart={can('run.start')}
@@ -652,9 +653,7 @@ export function AppShell(props: { user: CurrentUser; route: Route; onSignOut: ()
           <h1 className="brand-heading">
             <Link href={navWorkspaceId === null ? '/' : paths.home(navWorkspaceId)} className="brand" aria-label={t('shell.home')}>
               <img className="brand-icon" src="/icon.svg" alt="" width={36} height={36} />
-              <span className="brand-long">
-                VergissMein<span className="brand-accent">Nicht</span>
-              </span>
+              <span className="brand-long"><span className="brand-accent">V</span>ergiss<span className="brand-accent">M</span>ein<span className="brand-accent">N</span>icht</span>
             </Link>
           </h1>
           {workspaces !== null && workspaces.length > 0 && <WorkspacePicker workspaces={workspaces} workspaceId={navWorkspaceId} page={route.page} />}

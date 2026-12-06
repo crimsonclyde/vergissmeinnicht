@@ -63,3 +63,9 @@ Equipment, Maintenance, Contacts, Bring and Lists also use PhoneEditorDialog. `s
 feature-specific final-save predicates; native stage validation handles required fields on Next.
 A successful mutation callback that navigates must intentionally bypass its now-stale dirty guard,
 only after the command succeeds. Preserve inline quick-add and existing offline/domain adapters.
+
+
+`alwaysGuided` keeps exactly one stage visible at desktop widths too. On desktop, consumers
+can render labelled buttons in the form while still using the same Next validation, Back,
+focus and stage visibility. Use `show(stage)` for editing shortcuts. Telegram uses the shared
+`WizardStepHeading` with stages driven by the server's pairing state.

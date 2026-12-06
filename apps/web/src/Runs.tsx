@@ -28,7 +28,7 @@ import { expectedStateFor, withQueuedChanges } from './offline/queue.ts';
 import { offlineStore } from './offline/store.ts';
 import { useRunLiveUpdates, type AnnouncedChange, type LiveStatus } from './useRunLiveUpdates.ts';
 import { UiIcon } from './ui-icons.tsx';
-import { navigate, paths } from './router.tsx';
+import { navigate, paths, useFragment } from './router.tsx';
 import { Ring, SectionGuide, SectionTiles, nextOpenSection } from './RunGuide.tsx';
 import { DayStamp, firstOfDay, localDate } from './Timeline.tsx';
 
@@ -101,7 +101,7 @@ export function policyFor(step: RunStep, to: StepState): ReasonPolicy {
 }
 
 /** Asks for a reason when the Step's policy allows or requires one (the server enforces the policy). */
-export function ReasonForm(props: { step: RunStep; to: StepState; onSubmit: (reason: string) => void; onCancel: () => void }) {
+export function ReasonForm(props: { step: RunStep; to: StepState; deferLabel?: boolean; onSubmit: (reason: string) => void; onCancel: () => void }) {
   const [reason, setReason] = useState('');
   const required = policyFor(props.step, props.to) === 'REQUIRED';
   function submit(event: FormEvent) {
@@ -111,13 +111,13 @@ export function ReasonForm(props: { step: RunStep; to: StepState; onSubmit: (rea
   return (
     <form onSubmit={submit} className="stack step-actions">
       <label>
-        {t(props.to === 'SKIPPED' ? 'step.whySkipped' : 'step.whyNotApplicable')} {t(required ? 'common.required' : 'common.optional')}
+        {t(props.to === 'SKIPPED' ? (props.deferLabel ? 'guide.whyLater' : 'step.whySkipped') : 'step.whyNotApplicable')} {t(required ? 'common.required' : 'common.optional')}
         <br />
         <textarea rows={2} maxLength={500} required={required} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <div className="row">
         <button type="submit" className="primary">
-          {t(props.to === 'SKIPPED' ? 'step.confirmSkip' : 'step.confirmNotApplicable')}
+          {t(props.to === 'SKIPPED' ? (props.deferLabel ? 'guide.later' : 'step.confirmSkip') : 'step.confirmNotApplicable')}
         </button>
         <button type="button" onClick={props.onCancel}>
           {t('common.cancel')}
@@ -405,7 +405,14 @@ function RunView(props: {
   // Less clutter on demand; resolved Steps stay one click away (and undo stays possible).
   const [hideResolved, setHideResolved] = useState(false);
   const hiding = hideResolved && run.state === 'ACTIVE';
-  const [view, setView] = useState<RunViewMode>(storedRunView);
+  const { hash } = useFragment();
+  const resuming = hash === '#continue' && run.state === 'ACTIVE';
+  const [view, setView] = useState<RunViewMode>(() => resuming || props.sectionId !== null ? 'guide' : storedRunView());
+  const resumeSection = resuming && props.sectionId === null ? nextOpenSection(run.sections, null) : undefined;
+  const { onOpenSection } = props;
+  useEffect(() => {
+    if (resumeSection !== undefined) onOpenSection(resumeSection.id, true);
+  }, [resumeSection, onOpenSection]);
   const chooseView = (next: RunViewMode) => {
     setView(next);
     rememberRunView(next);
@@ -464,7 +471,7 @@ function RunView(props: {
   // The guided Run (22.2): one Section at a time; a Run with one Section opens straight into it.
   if (view === 'guide') {
     const single = run.sections.length === 1;
-    const section = run.sections.find((each) => each.id === props.sectionId) ?? (single ? run.sections[0] : undefined);
+    const section = run.sections.find((each) => each.id === props.sectionId) ?? resumeSection ?? (single ? run.sections[0] : undefined);
     if (section !== undefined) {
       return (
         <SectionGuide
@@ -926,6 +933,7 @@ export function Runs(props: {
             <p>{t('common.loading')}</p>
           ) : (
             <RunView
+              key={shown.id}
               run={shown}
               canExecute={props.canExecute}
               canAbort={props.canAbort}

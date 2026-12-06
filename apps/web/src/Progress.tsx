@@ -5,12 +5,20 @@ import { UiIcon } from './ui-icons.tsx';
 import { usePreferences } from './preferences.tsx';
 import { chooseCelebration, type CelebrationStyle } from './modules/gamification/celebrations.tsx';
 
-type Cheer = { amount: number; style: CelebrationStyle; sequence: number };
-const ProgressContext = createContext<{ points: number | null; enabled: boolean }>({ points: null, enabled: false });
+type Cheer = { amount: number; listId: string | null; milestone: number; style?: CelebrationStyle; sequence: number };
+const MILESTONE_INTERVAL = 50;
+
+const ProgressContext = createContext<{ points: number | null; enabled: boolean; cheer?: Cheer | null }>({ points: null, enabled: false });
 export const useGamification = () => useContext(ProgressContext).enabled;
 export function ProgressPoints({ history = false }: { history?: boolean }) {
   const { points, enabled } = useContext(ProgressContext);
   return points === null || (!enabled && !history) ? null : <span className="personal-points"><UiIcon name="star" /> {t('progress.points', { count: points })}</span>;
+}
+export function ListPointFeedback({ listId }: { listId: string }) {
+  const { enabled, cheer } = useContext(ProgressContext);
+  return <span className="list-point-feedback" role="status">
+    {enabled && cheer?.listId === listId && cheer.milestone === 0 ? t('progress.gain', { count: cheer.amount }) : ''}
+  </span>;
 }
 export function ProgressSummary() {
   const { preferences, update } = usePreferences();
@@ -36,9 +44,9 @@ export function ProgressProvider({ userId, workspaceId, tools, privateScope, chi
   const [receivedScope, setReceivedScope] = useState(scope);
   if (receivedScope !== scope) { setReceivedScope(scope); setCheer(null); setEnabled(false); }
   useEffect(() => {
-    let active = true; let timer = 0; let request = 0; let sequence = 0; let pending = false;
+    let active = true; let timer = 0; let request = 0; let sequence = 0; const changedPaths = new Set<string>();
     last.current = null;
-    const load = (celebrate = false) => {
+    const load = () => {
       if (document.hidden) return;
       const current = ++request;
       const gate = privateScope ? Promise.resolve(preferences.privateGamification) : workspaceId === null ? Promise.resolve(false) : api.workspace(workspaceId).then(result => result.tools.includes('GAMIFICATION'));
@@ -46,14 +54,26 @@ export function ProgressProvider({ userId, workspaceId, tools, privateScope, chi
         if (!active || current !== request) return;
         setEnabled(on);
         if (!on) setCheer(null);
-        else if (celebrate && last.current !== null && next > last.current) setCheer({ amount: next - last.current, style: chooseCelebration(), sequence: ++sequence });
+        else if (changedPaths.size > 0 && last.current !== null && next > last.current) {
+          const boundary = Math.floor(next / MILESTONE_INTERVAL) * MILESTONE_INTERVAL;
+          const milestone = boundary > last.current ? boundary : 0;
+          const listIds = [...changedPaths].map(path => /^\/workspaces\/[^/]+\/lists\/([^/]+)\/items\/[^/]+\/check$/.exec(path)?.[1]);
+          const listId = listIds[0] !== undefined && listIds.every(id => id === listIds[0]) ? listIds[0] : null;
+          setCheer({
+            milestone, listId, amount: next - last.current, sequence: ++sequence,
+            ...(milestone > 0 ? { style: chooseCelebration() } : {}),
+          });
+        }
+        changedPaths.clear();
         last.current = next; setPoints(next);
       }, () => { if (active && current === request) { setEnabled(false); setCheer(null); } });
     };
     const changed = (event: Event) => {
       const path = (event as CustomEvent<{ path?: string }>).detail?.path;
-      pending ||= path !== undefined && (privateScope ? path.startsWith('/account/journal') : workspaceId !== null && path.startsWith(`/workspaces/${workspaceId}/`));
-      window.clearTimeout(timer); timer = window.setTimeout(() => { const celebrate = pending; pending = false; load(celebrate); }, 250);
+      if (path === undefined || !(privateScope ? path.startsWith('/account/journal') : workspaceId !== null && path.startsWith(`/workspaces/${encodeURIComponent(workspaceId)}/`))) return;
+      changedPaths.add(path);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(load, 250);
     };
     const refresh = () => load();
     load();
@@ -63,7 +83,19 @@ export function ProgressProvider({ userId, workspaceId, tools, privateScope, chi
     document.addEventListener('visibilitychange', refresh);
     return () => { active = false; window.clearTimeout(timer); window.clearInterval(poll); window.removeEventListener('vmn-mutation-succeeded', changed); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [userId, workspaceId, privateScope, preferences.privateGamification, hint]);
-  useEffect(() => { if (!cheer) return; const timer = window.setTimeout(() => setCheer(null), 6000); return () => window.clearTimeout(timer); }, [cheer]);
-  const on = enabled;
-  return <ProgressContext.Provider value={{ points, enabled: on }}>{children}{on && cheer && <div key={cheer.sequence} className="progress-cheer" role="status" data-celebration={cheer.style.id}>{cheer.style.render()}<div className="progress-cheer-copy">{cheer.style.name && <small className="progress-companion-name">{cheer.style.name}</small>}<strong>{t('progress.cheer')}</strong><small>{t('progress.earned', { count: cheer.amount })}</small></div><button type="button" className="quiet icon-button" aria-label={t('progress.dismiss')} onClick={() => setCheer(null)}><UiIcon name="close" /></button></div>}</ProgressContext.Provider>;
+  useEffect(() => {
+    if (!cheer) return;
+    const timer = window.setTimeout(() => setCheer(null), cheer.milestone > 0 ? 5000 : 2200);
+    return () => window.clearTimeout(timer);
+  }, [cheer]);
+  return <ProgressContext.Provider value={{ points, enabled, cheer }}>
+    {children}
+    {enabled && cheer && (cheer.listId === null || cheer.milestone > 0) &&
+      <div key={cheer.sequence} className={cheer.milestone > 0 ? 'progress-milestone' : 'progress-gain'} data-celebration={cheer.style?.id} role="status">
+        {cheer.style?.render()}
+        {cheer.milestone > 0
+          ? <strong>{t('progress.milestone', { count: cheer.milestone })}</strong>
+          : t('progress.gain', { count: cheer.amount })}
+      </div>}
+  </ProgressContext.Provider>;
 }

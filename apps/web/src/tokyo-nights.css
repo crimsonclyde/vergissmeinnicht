@@ -16,6 +16,7 @@
   --neon-b: #ff5ccd;
   --neon-c: #9d7cff;
   --neon-sun: #ffc46b;
+  --wordmark-violet: #ad94ff;
   --glow-a: 0 0 0.5rem rgb(53 230 255 / 45%), 0 0 1.6rem rgb(53 230 255 / 22%);
   --glow-b: 0 0 0.5rem rgb(255 92 205 / 45%), 0 0 1.6rem rgb(255 92 205 / 22%);
   --glow-done: 0 0 0.5rem rgb(79 245 168 / 45%), 0 0 1.4rem rgb(79 245 168 / 20%);
@@ -123,9 +124,12 @@
   backdrop-filter: blur(10px);
 }
 
-:root[data-theme='tokyo-nights'] .brand-accent {
-  color: var(--brand);
-  text-shadow: 0 0 0.35rem rgb(255 92 205 / 70%), 0 0 1.2rem rgb(255 92 205 / 40%);
+:root[data-theme='tokyo-nights'] .brand-accent:nth-child(1) {
+  color: var(--neon-a);
+}
+
+:root[data-theme='tokyo-nights'] .brand-accent:nth-child(2) {
+  color: var(--wordmark-violet);
 }
 
 :root[data-theme='tokyo-nights'] .brand-icon {
@@ -654,22 +658,6 @@
   text-shadow: 0 0 0.6rem rgb(79 245 168 / 60%);
 }
 
-:root[data-theme='tokyo-nights'] .guide-nav {
-  background: rgb(24 27 56 / 92%);
-  border-color: rgb(109 119 196 / 45%);
-  box-shadow: 0 0 1.4rem rgb(157 124 255 / 20%), var(--shadow-raised);
-  backdrop-filter: blur(10px);
-}
-
-:root[data-theme='tokyo-nights'] .guide-dot[data-state='DONE']::after {
-  box-shadow: 0 0 0.45rem rgb(79 245 168 / 80%);
-}
-
-:root[data-theme='tokyo-nights'] .guide-dot[aria-current='step']::after {
-  outline-color: var(--brand);
-  box-shadow: 0 0 0.6rem rgb(255 92 205 / 80%);
-}
-
 /* A finished Section or Run: the sun rises behind the ring, the confetti are neon pixels. */
 :root[data-theme='tokyo-nights'] .guide-finish {
   position: relative;
@@ -761,11 +749,6 @@
     animation: tn-spin 9s linear infinite;
   }
 
-  /* The wordmark lights up like a neon sign once, when the app opens. */
-  :root[data-theme='tokyo-nights'] .brand-accent {
-    animation: tn-flicker 1.6s ease-out 0.2s 1 both;
-  }
-
   /* The next level breathes. */
   :root[data-theme='tokyo-nights'] .guide-tile[data-next='true'] .guide-tile-icon,
   :root[data-theme='tokyo-nights'] a.button.today-hero-go {
@@ -847,21 +830,6 @@
 }
 
 /* Only the glow flickers; the letters are readable from the first frame. */
-@keyframes tn-flicker {
-  0%,
-  18%,
-  22%,
-  52%,
-  56% {
-    text-shadow: none;
-  }
-  20%,
-  54%,
-  100% {
-    text-shadow: 0 0 0.35rem rgb(255 92 205 / 70%), 0 0 1.2rem rgb(255 92 205 / 40%);
-  }
-}
-
 @keyframes tn-breathe {
   0%,
   100% {

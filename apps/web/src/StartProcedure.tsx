@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { api, messageFor, type PersonRef, type RunDetail, type RunSummary, type Schedule } from './api.ts';
-import { formatCalendarDate, formatRelative, t } from './i18n/index.ts';
-import { useKeepInViewport } from './MoreMenu.tsx';
+import { api, messageFor, type ActiveExecution, type PersonRef, type RunDetail, type RunSummary, type Schedule } from './api.ts';
+import { formatCalendarDate, formatDateTime, formatRelative, t } from './i18n/index.ts';
+import { Link, navigate, paths } from './router.tsx';
 import { ScheduleDialog } from './ScheduleDialog.tsx';
 import { UiIcon } from './ui-icons.tsx';
 
@@ -90,7 +90,7 @@ export function useStartFlow(props: {
       <ActiveWarning
         title={props.title}
         active={active}
-        onContinue={props.onOpenRun}
+        onContinue={(runId) => navigate(paths.resumeRun(props.workspaceId, runId))}
         onStartAnother={() => void run()}
         onClose={() => setActive(null)}
       />
@@ -99,26 +99,39 @@ export function useStartFlow(props: {
 }
 
 /**
- * The primary action of a Procedure (13.10): **Start** opens "Start now" and "Schedule…". Shown only
- * with the matching capabilities (UI only — the server authorizes every request).
+ * Procedure actions use the current run state. The server still authorizes each operation.
  */
 export function StartControl(props: {
   workspaceId: string;
   procedure: { readonly id: string; readonly title: string };
+  active?: readonly ActiveExecution[] | undefined;
+  explain?: boolean;
   canStart: boolean;
   canSchedule: boolean;
   onOpenRun: (runId: string) => void;
   onScheduled?: (schedule: Schedule) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [viewing, setViewing] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [members, setMembers] = useState<readonly PersonRef[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const panelId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
+  const active = props.active ?? [];
+  const [detailRun, setDetailRun] = useState<RunSummary | null>(null);
+  const singleId = active.length === 1 ? active[0]?.runId : undefined;
+  useEffect(() => {
+    if (!props.explain || singleId === undefined) return;
+    let mounted = true;
+    api.runs(props.workspaceId, { state: 'ACTIVE', procedureId: props.procedure.id }).then(
+      result => { if (mounted) setDetailRun(result.runs.find(run => run.id === singleId) ?? null); },
+      () => undefined,
+    );
+    return () => { mounted = false; };
+  }, [props.explain, props.workspaceId, props.procedure.id, singleId]);
+  const activeDialog = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useKeepInViewport(open);
+
   const flow = useStartFlow({
     workspaceId: props.workspaceId,
     procedureId: props.procedure.id,
@@ -129,71 +142,50 @@ export function StartControl(props: {
   });
 
   useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setOpen(false);
-      buttonRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+    if (viewing && !activeDialog.current?.open) activeDialog.current?.showModal();
+  }, [viewing]);
 
-  if (!props.canStart && !props.canSchedule) return null;
+  const single = active.length === 1 ? active[0] : undefined;
+  if (!props.canStart && !props.canSchedule && active.length === 0) return null;
   return (
-    <div className="start-control" ref={rootRef}>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="primary"
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={t('start.openFor', { title: props.procedure.title })}
-        disabled={flow.busy}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <UiIcon name="preview" /> {t('start.button')} <span aria-hidden="true">▾</span>
-      </button>
-      {open && (
-        <div id={panelId} ref={panelRef} className="more-menu-panel">
-          {props.canStart && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                setMessage(null);
-                void flow.begin();
-              }}
-            >
-              {t('start.now')}
-            </button>
-          )}
-          {props.canSchedule && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                setMessage(null);
-                setScheduling(true);
-                // For the optional responsible person; without the right to list members the choice is hidden.
-                api.members(props.workspaceId).then(
-                  (list) => setMembers(list.map((member) => ({ id: member.userId, name: member.displayName }))),
-                  () => setMembers(null),
-                );
-              }}
-            >
-              {t('start.schedule')}
-            </button>
-          )}
+    <div className="start-control">
+      <div className="row">
+        {single !== undefined && <Link className="button primary" href={paths.resumeRun(props.workspaceId, single.runId)}>
+          {t('home.continue')} <UiIcon name="forward" />
+        </Link>}
+        {active.length > 1 && <button type="button" className="primary" onClick={() => setViewing(true)}>
+          {t('start.viewActive')}
+        </button>}
+        {props.canStart && <button type="button" className={active.length === 0 ? 'primary' : undefined} disabled={flow.busy} onClick={() => { setMessage(null); void flow.begin(); }}>
+          {t(active.length === 0 ? 'start.now' : 'start.startAnother')}
+        </button>}
+        {props.canSchedule && <button type="button" ref={buttonRef} onClick={() => {
+          setScheduling(true);
+          setMessage(null);
+          api.members(props.workspaceId).then(
+            list => setMembers(list.map(member => ({ id: member.userId, name: member.displayName }))),
+            () => setMembers(null),
+          );
+        }}>{t('start.schedule')}</button>}
+      </div>
+      {props.explain && props.canStart && active.length === 0 && <small className="muted">{t('start.newRunHint')}</small>}
+      {props.explain && single !== undefined && <small className="muted">
+        {detailRun?.id === single.runId && t('home.progress', {
+          resolved: detailRun.stepCounts.DONE + detailRun.stepCounts.SKIPPED + detailRun.stepCounts.NOT_APPLICABLE,
+          total: Object.values(detailRun.stepCounts).reduce((sum, count) => sum + count, 0),
+        }) + ' · '}
+        {t('home.inProgressBy', { name: single.startedBy, ago: formatRelative(single.startedAt) })}
+      </small>}
+      {viewing && <dialog ref={activeDialog} className="dialog" aria-labelledby={headingId} onClose={() => setViewing(false)}>
+        <div className="stack">
+          <h2 id={headingId}>{t('start.viewActive')}</h2>
+          <ul className="plain-list">{active.map(run => <li key={run.runId} className="row">
+            <Link href={paths.resumeRun(props.workspaceId, run.runId)} className="button">{t('home.continue')}</Link>
+            <span>{t('start.runStarted', { name: run.startedBy, time: formatDateTime(run.startedAt) })}</span>
+          </li>)}</ul>
+          <button type="button" onClick={() => activeDialog.current?.close()}>{t('common.cancel')}</button>
         </div>
-      )}
+      </dialog>}
       {message !== null && <p role="alert">{message}</p>}
       {status !== null && <p role="status">{status}</p>}
       {flow.dialog}

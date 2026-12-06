@@ -394,6 +394,11 @@ test('Guide navigation stays usable in every theme after switching between News 
       await expect(page.locator('.guide-slot-scope select')).toHaveCount(0);
       if (theme === 'tokyo-nights') {
         await expect(page.locator('.shell-side')).toHaveCSS('backdrop-filter', 'none');
+        const capitals = page.locator('.brand-long .brand-accent');
+        await expect(capitals).toHaveText(['V', 'M', 'N']);
+        await expect(capitals.nth(0)).toHaveCSS('color', 'rgb(53, 230, 255)');
+        await expect(capitals.nth(1)).toHaveCSS('color', 'rgb(173, 148, 255)');
+        await expect(capitals.nth(2)).toHaveCSS('color', 'rgb(255, 92, 205)');
       }
       await plan.focus();
       await page.keyboard.press('ArrowDown');
@@ -781,6 +786,64 @@ test('Reminder and Procedure schedules preserve drafts with shared phone flow co
   await signInGuide(page); await expect(page.getByRole('button',{name:/^Settings/})).toBeVisible();
   const { checkScheduleFlow } = await import('./phone-schedule.ts');
   await checkScheduleFlow(page, workspaceId, testInfo.project.name.includes('mobile'));
+});
+
+test('List points stay inline and a lifetime milestone clears on its own', async ({ page }) => {
+  const email = `list-points-${randomUUID()}@example.org`;
+  const password = 'fictional list points reviewer passphrase';
+  const database = openDatabase(guideServerEnv.DATABASE_PATH);
+  let workspaceId: string;
+  try {
+    const user = await createUserRepository(database).create({ email: normalizeEmail(email), displayName: 'Points reviewer', emailVerified: true, status: 'ACTIVE', serverAdmin: false });
+    database.sqlite.prepare("INSERT INTO accounts(id,account_id,provider_id,user_id,password,created_at,updated_at) VALUES(?,?,'credential',?,?,?,?)").run(randomUUID(), user.id, user.id, await hashPassword(password), Date.now(), Date.now());
+    workspaceId = insertLegacyWorkspace(database, { name: 'Points studio', adminUserId: user.id }).id;
+    enableCoreTools(database, workspaceId, user.id);
+    database.sqlite.prepare("INSERT INTO workspace_tools (workspace_id,tool,enabled,updated_at,updated_by_user_id) VALUES (?,'GAMIFICATION',1,?,?)").run(workspaceId, Date.now(), user.id);
+  } finally { database.close(); }
+  await page.goto('/');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await signInGuide(page);
+  await expect(page).toHaveURL(`/w/${workspaceId}`);
+  const listId = await page.evaluate(async workspaceId => {
+    const post = async (path: string, input: unknown) => {
+      const result = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+      if (!result.ok) throw new Error('List points fixture failed');
+      return result.json() as Promise<{ list: { id: string } }>;
+    };
+    const path = `/api/workspaces/${workspaceId}/lists`;
+    const { list } = await post(path, { kind: 'TODO', title: 'Weekend errands' });
+    await post(`${path}/${list.id}/items`, { title: 'Pick up keys' });
+    await post(`${path}/${list.id}/items`, { title: 'Return books' });
+    return list.id;
+  }, workspaceId);
+
+  // The actual List checks go through VMN. Set the displayed account total
+  // near a milestone so the test can exercise both feedback styles quickly.
+  let points = 48;
+  await page.route('**/api/account/progress', route => route.fulfill({ json: { points } }));
+  await page.route(`**/lists/${listId}/items/*/check`, async route => {
+    const response = await route.fetch();
+    if (response.ok()) points++;
+    await route.fulfill({ response });
+  });
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const baseline = page.waitForResponse('**/api/account/progress');
+  await page.goto(`/w/${workspaceId}/lists/${listId}`);
+  await baseline;
+  await expect(page.getByRole('heading', { name: 'Weekend errands' })).toBeVisible();
+  await page.getByRole('listitem').filter({ hasText: 'Pick up keys' }).getByRole('checkbox').click();
+  await expect(page.locator('.list-point-feedback')).toHaveText('+1 point');
+  await expect(page.locator('.progress-gain, .progress-milestone')).toHaveCount(0);
+  await page.getByRole('listitem').filter({ hasText: 'Return books' }).getByRole('checkbox').click();
+  const milestone = page.locator('.progress-milestone');
+  await expect(milestone).toContainText('50 lifetime points!');
+  await expect(milestone.locator('img')).toHaveCSS('animation-name', 'none');
+  await expect(milestone).toHaveCSS('pointer-events', 'none');
+  await expect(milestone.getByRole('button')).toHaveCount(0);
+  await expect(milestone).toHaveCount(0, { timeout: 7000 });
 });
 
 function documentPhoto(width = 320, height = 240): Buffer {

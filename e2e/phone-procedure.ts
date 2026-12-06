@@ -75,7 +75,7 @@ export async function checkPhoneProcedure(page: Page, workspaceId: string) {
   await page.getByRole('button', { name:/Outside.*1 step/ }).click();
   await page.getByRole('button', { name:/^Step 1: Lock the gate/ }).click();
   await page.getByLabel('Step title', { exact:true }).fill('Lock the garden gate');
-  await action('Apply step').click(); await action('Next').click(); await action('Save procedure').click();
+  await action('Apply step').click(); await action('Save procedure').click();
   await expect(page).toHaveURL(`/w/${workspaceId}/procedures/${id}`);
   const edited = (await read() as { procedure: ProcedureDetail }).procedure;
   expect(edited.sections[1]?.id).toBe(original.sections[1]?.id);

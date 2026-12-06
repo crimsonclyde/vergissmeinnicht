@@ -134,6 +134,9 @@ describe('Next up and Calendar', () => {
     ];
     expect(nextUp(items, now).map((item) => item.id)).toEqual(['tomorrow-early', 'tomorrow-late', 'week']);
     expect(agenda(items).map((item) => item.id)).toEqual(['tomorrow-early', 'tomorrow-late', 'week', 'too-far']);
+    const visibleNextUp = nextUp(items, now);
+    expect(agenda(items, visibleNextUp).map((item) => item.id)).toEqual(['too-far']);
+    expect(agenda(visibleNextUp, visibleNextUp)).toEqual([]);
   });
 
   it('counts the week in each Schedule’s own time zone and stops at three', () => {

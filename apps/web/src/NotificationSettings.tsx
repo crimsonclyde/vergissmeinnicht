@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { WizardStepHeading } from './mobile/PhoneEditorFlow.tsx';
 import { api, messageFor, type NotificationSettings as Settings } from './api.ts';
-import { formatDateTime, formatWhen, hasMessage, t, type MessageKey } from './i18n/index.ts';
+import { formatDateTime, formatWhen, hasMessage, t } from './i18n/index.ts';
 
 /** While connecting Telegram: how often the page asks whether the chat has pressed Start. */
 const PAIRING_CHECK_MS = 3000;
@@ -16,9 +17,8 @@ export function telegramStage(telegram: Settings['telegram']): TelegramStage {
   return telegram.pairing.claimedBy === null ? 'waiting' : 'claimed';
 }
 
-/** The visible sequence; the stage decides which step is current. */
-const PAIRING_STEPS: readonly MessageKey[] = ['notifications.stepConnect', 'notifications.stepStart', 'notifications.stepConfirm', 'notifications.stepConnected'];
-const CURRENT_STEP: Partial<Record<TelegramStage, number>> = { ready: 0, waiting: 1, claimed: 2 };
+const PAIRING_STEPS = ['notifications.stepConnect', 'notifications.stepStart', 'notifications.stepConfirm'] as const;
+const CURRENT_STEP: Partial<Record<TelegramStage, 0 | 1 | 2>> = { ready: 0, waiting: 1, claimed: 2 };
 
 /** Message for a failed test send (`reason` is a stable code from the server). */
 export function testFailureMessage(reason: string | undefined): string {
@@ -32,6 +32,7 @@ export function testFailureMessage(reason: string | undefined): string {
  */
 export function NotificationSettings(props: { serverAdmin: boolean }) {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [linkExpired, setLinkExpired] = useState(false);
   const [pairingLink, setPairingLink] = useState<string | null>(null);
   const [reminderTime, setReminderTime] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -49,14 +50,20 @@ export function NotificationSettings(props: { serverAdmin: boolean }) {
   }, [show]);
 
   // Waiting for /start in Telegram: check until a chat claimed the link (or it expired).
-  const waiting = settings?.telegram.pairing !== null && settings?.telegram.pairing?.claimedBy === null;
+  const waiting = settings?.telegram.pairing?.claimedBy === null;
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || busy) return;
+    let active = true;
     const timer = setInterval(() => {
-      api.notificationSettings().then(show, () => undefined);
+      api.notificationSettings().then(next => {
+        if (!active) return;
+        if (next.telegram.available && next.telegram.connected === null && next.telegram.pairing === null) setLinkExpired(true);
+        setSettings(next);
+        if (next.telegram.pairing === null) setPairingLink(null);
+      }, () => undefined);
     }, PAIRING_CHECK_MS);
-    return () => clearInterval(timer);
-  }, [waiting, show]);
+    return () => { active = false; clearInterval(timer); };
+  }, [waiting, busy]);
 
   async function act(action: () => Promise<Settings>, done?: string) {
     setBusy(true);
@@ -73,6 +80,7 @@ export function NotificationSettings(props: { serverAdmin: boolean }) {
   }
 
   async function connect() {
+    setLinkExpired(false);
     setBusy(true);
     setMessage(null);
     setStatus(null);
@@ -163,6 +171,7 @@ export function NotificationSettings(props: { serverAdmin: boolean }) {
       <TelegramConnection
         telegram={settings.telegram}
         pairingLink={pairingLink}
+        linkExpired={linkExpired}
         busy={busy}
         serverAdmin={props.serverAdmin}
         onConnect={() => void connect()}
@@ -176,20 +185,6 @@ export function NotificationSettings(props: { serverAdmin: boolean }) {
   );
 }
 
-/** Numbered steps with the current one marked in text (not colour alone) and for screen readers. */
-function PairingSteps({ current }: { current: number }) {
-  return (
-    <ol className="pairing-steps" aria-label={t('notifications.stepsLabel')}>
-      {PAIRING_STEPS.map((key, index) => (
-        <li key={key} aria-current={index === current ? 'step' : undefined} className={index < current ? 'done' : index === current ? 'current' : undefined}>
-          <span aria-hidden="true">{index < current ? '✓' : index === current ? '→' : '○'}</span> {t(key)}
-          {index < current && <span className="visually-hidden"> {t('notifications.stepDone')}</span>}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /**
  * The Telegram part of Account → Notifications for one stage: available → Connect Telegram → open the bot
  * and press Start → waiting → confirm here → connected. There is no chat id field: the server learns the
@@ -199,6 +194,7 @@ export function TelegramConnection(props: {
   telegram: Settings['telegram'];
   /** The t.me link, shown once right after Connect Telegram (never stored or fetched again). */
   pairingLink: string | null;
+  linkExpired?: boolean;
   busy: boolean;
   serverAdmin: boolean;
   onConnect: () => void;
@@ -214,7 +210,7 @@ export function TelegramConnection(props: {
   return (
     <fieldset className="stack">
       <legend>{t('notifications.telegram')}</legend>
-      {current !== undefined && <PairingSteps current={current} />}
+      {current !== undefined && <WizardStepHeading level="h4" index={current} count={PAIRING_STEPS.length} title={t(PAIRING_STEPS[current])} />}
       {stage === 'unavailable' ? (
         <p className="muted" style={{ margin: 0 }}>
           {t('notifications.telegramUnavailable')}
@@ -282,10 +278,10 @@ export function TelegramConnection(props: {
       ) : (
         <div className="stack">
           <p className="muted" style={{ margin: 0 }}>
-            {t('notifications.telegramHint')}
+            {t(props.linkExpired ? 'notifications.linkExpired' : 'notifications.telegramHint')}
           </p>
           <button type="button" className="primary" disabled={busy} onClick={props.onConnect}>
-            {t('notifications.connect')}
+            {t(props.linkExpired ? 'notifications.newLink' : 'notifications.connect')}
           </button>
         </div>
       )}

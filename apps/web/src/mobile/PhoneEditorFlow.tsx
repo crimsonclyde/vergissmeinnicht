@@ -7,9 +7,11 @@ export function usePhoneEditorFlow<Stage extends string>(options: {
   stages: readonly [Stage, ...Stage[]];
   busy: boolean;
   initialStage?: Stage;
+  alwaysGuided?: boolean;
   onReveal?: (field: HTMLElement) => void;
 }) {
   const compact = useCompactLayout();
+  const guided = compact || options.alwaysGuided === true;
   const [stage, setStage] = useState<Stage>(options.initialStage ?? options.stages[0]);
   const [visited, setVisited] = useState<readonly Stage[]>([options.initialStage ?? options.stages[0]]);
   const form = useRef<HTMLFormElement>(null);
@@ -18,11 +20,11 @@ export function usePhoneEditorFlow<Stage extends string>(options: {
   const frame = useRef(0);
   const index = options.stages.indexOf(stage);
   useEffect(() => {
-    if (compact && !pendingFocus.current) {
+    if (guided && !pendingFocus.current) {
       heading.current?.focus({ preventScroll: true });
       heading.current?.scrollIntoView({ block: 'start' });
     }
-  }, [compact, stage]);
+  }, [guided, stage]);
   useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
   function show(next: Stage) { setVisited(current => current.includes(next) ? current : [...current, next]); setStage(next); }
   function reveal(field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
@@ -53,15 +55,21 @@ export function usePhoneEditorFlow<Stage extends string>(options: {
     if (previous) show(previous); else onExit();
   }
   function onInvalid(event: FormEvent) {
-    if (!compact) return;
+    if (!guided) return;
     const invalid = form.current?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input:invalid, select:invalid, textarea:invalid');
     if (invalid && invalid.getClientRects().length === 0) { event.preventDefault(); reveal(invalid); }
   }
-  return { compact, stage, form, heading, next, back, onInvalid, index, count: options.stages.length, isLast: index === options.stages.length - 1, hasVisited: (value: Stage) => visited.includes(value) };
+  return { compact, guided, stage, show, form, heading, next, back, onInvalid, index, count: options.stages.length, isLast: index === options.stages.length - 1, hasVisited: (value: Stage) => visited.includes(value) };
 }
 
-export function PhoneFlowHeading({ title, headingRef, index, count }: {
-  title: string; headingRef: RefObject<HTMLHeadingElement | null>; index: number; count: number;
+export function WizardStepHeading({ title, headingRef, index, count, level = 'h2' }: {
+  title: string; headingRef?: RefObject<HTMLHeadingElement | null>; index: number; count: number; level?: 'h2' | 'h4';
 }) {
-  return <header className="phone-flow-heading"><p className="muted" aria-live="polite">{t('mobile.stepOf', { number: index + 1, count })}</p><h2 ref={headingRef} tabIndex={-1}>{title}</h2></header>;
+  const Heading = level;
+  return <header className="phone-flow-heading">
+    <p className="muted" aria-live="polite">{t('mobile.stepOf', { number: index + 1, count })}</p>
+    <Heading ref={headingRef} tabIndex={headingRef === undefined ? undefined : -1}>{title}</Heading>
+  </header>;
 }
+
+export { WizardStepHeading as PhoneFlowHeading };

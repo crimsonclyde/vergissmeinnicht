@@ -864,13 +864,6 @@
   font-style: italic;
 }
 
-:root[data-theme='witch-forest'] .guide-nav {
-  background: rgb(17 26 21 / 97%);
-  border-color: #33463a;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 3px rgb(17 26 21 / 97%), inset 0 0 0 4px var(--wf-rule), var(--shadow-raised);
-}
-
 /* A finished Section or Run: the moon rises over the pines; fireflies drift up instead of confetti. */
 :root[data-theme='witch-forest'] .guide-finish {
   position: relative;

@@ -63,7 +63,7 @@ export function MobileActionBar({ label, actions, primary, withinDialog = false 
       }
     };
   }, [withinDialog]);
-  const button = (action: MobileAction, emphasized = false) => <button key={action.id} type={action.type ?? 'button'} form={action.form} onClick={action.onClick} disabled={action.disabled} aria-label={action.label} title={action.label} className={emphasized ? 'primary' : 'quiet'}><UiIcon name={action.icon} size={24} /></button>;
+  const button = (action: MobileAction, emphasized = false) => <button key={action.id} type={action.type ?? 'button'} form={action.form} onClick={action.onClick} disabled={action.disabled} aria-label={action.label} title={action.label} className={emphasized ? 'primary' : 'quiet'}><UiIcon name={action.icon} size={24} /><span className="mobile-action-label" aria-hidden="true">{action.label}</span></button>;
   const navigation = <nav ref={bar} className="mobile-action-bar" aria-label={label}><div className="mobile-action-bar-secondary">{actions.map(action => button(action))}</div>{primary !== undefined && button(primary, true)}</nav>;
   return withinDialog ? navigation : createPortal(navigation, document.body);
 }

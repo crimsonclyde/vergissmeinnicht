@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from './i18n/index.ts';
+import { UiIcon } from './ui-icons.tsx';
 
 /**
  * Two-step confirmation for critical Steps (Step 8.7), for people who cannot press and hold: the
  * first activation asks, the second ("Yes, done") confirms; Cancel or Escape goes back. Works the
  * same with pointer, touch, keyboard and switch access. UX protection only — the server validates.
  */
-export function TapToConfirm(props: { label: string; disabled?: boolean; onConfirm: () => void }) {
+export function TapToConfirm(props: { label: string; disabled?: boolean; iconOnly?: boolean; onConfirm: () => void }) {
   const [asking, setAsking] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
@@ -33,7 +34,7 @@ export function TapToConfirm(props: { label: string; disabled?: boolean; onConfi
         aria-label={t('tapConfirm.name', { title: props.label })}
         onClick={() => setAsking(true)}
       >
-        {t('step.doneShort')}
+        {props.iconOnly ? <UiIcon name="check" size={20} /> : t('step.doneShort')}
       </button>
     );
   }

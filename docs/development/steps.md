@@ -18,6 +18,15 @@ For every completed task, add a concise completion note, tests/checks performed,
 
 ## Current state — resume here
 
+**Owner release 81 plan (2026-12-06): 0.18.0.** Publish the stable tag `v0.18.0`
+after validation, using the existing signed image workflow for `0.18.0`, `0.18` and
+`latest`. The current checkout contains guided Procedure and scheduling authoring, Run
+resume and compact controls, Telegram onboarding, points feedback, the shared wordmark
+and Dashboard agenda deduplication. No schema migration or new runtime dependency. The release dependency audit is recorded in
+[security.md §10](security.md#10-dependency--supply-chain-security).
+Test populated upgrades from the signed 0.17.3, 0.17.2, 0.17.1 and 0.10.1-beta.0 images.
+Keep the special 42nd release and dedication in place. Live Unraid deployment is separate.
+
 **Published owner release 80 (2026-11-22 Europe/Berlin): 0.17.3.**
 Stable tag `v0.17.3` points to `5ed5f01e5f2b4e47746d6d939c0355164d6625e7`.
 Ask VMN and two clear AI administration tasks (§50), reviewed Map fixes (§44.3) and
@@ -4820,6 +4829,15 @@ The **All / Assigned to me / Shared** filter stays, as a compact segmented contr
 
 **Checks:** each card hidden when empty; the visibility rule for every card (Profile on/off × tool on/off); quiet day; filter scope per card; Maintenance card: only `maintenance.view` holders (all roles, P3), only within the window, Cancelled/Completed never shown, other Workspaces never; offline Today (saved active Runs, 8.5) still shown; 320/390 px, keyboard order, screen reader (counts read with their label), Light/Dark, axe.
 
+**Dashboard agenda follow-up (2026-12-06):** the live ÖggÖgg Dashboard showed the same
+Occurrence and Calendar link in Next up and Calendar. The Calendar card now excludes the
+Occurrence IDs displayed in the enabled Next up card before limiting its remaining rows.
+It stays hidden when all its rows are covered. Calendar still shows its ordinary agenda if
+Next up is hidden, and the full Calendar tool and personal card choices are unchanged.
+**Security surface changed:** NO. This only filters already visible rows in the client.
+**Checks:** 25 focused Today tests, web typecheck, changed-file lint, production build and
+diff check. **Remaining:** the live instance still needs a release and deployment.
+
 ### 19.2 Today in the Profile: personal layout and preferences
 **Status:** DONE — released in 0.6.0-beta.1 (12.28)
 **Completed:** 2026-10-08
@@ -5150,6 +5168,41 @@ The Run page shows the Sections as tiles (icon, title, done/total, a check when 
 **Tests/checks:** `run-guide.test.ts`, `router.test.ts`; e2e: the existing list checks now choose the list explicitly, and a new guided segment (tiles, Section address, Step 1 of 1, Done → "Nice!" → "Upstairs done!" → Next: Ground floor, the critical Step's hold button, no sideways scroll at 320 px, Back to the Sections, finished tile, Abort) with axe checks of both views; screenshots at 390, 320 and 1440 px, light and dark.  
 **Security impact:** LOW — presentation only (see 22.1 for the data). **Security docs updated:** YES.  
 **Remaining:** swipe gestures between Steps were not added (dots and ‹ › instead); no sounds. The Procedure builder's *Preview* still shows the list.
+
+**Follow-up (2026-12-06):** the guided Step card now has one in-card action area on desktop
+and phone. It groups Done, Later, Not applicable or Undo with Step navigation, a visible Back
+label and the list switch. Back returns to the Sections overview, or the Dashboard for a
+single-Section Run. Later uses the existing Skipped transition and reason rules. Step dots
+have 44 px targets. **Security surface changed:** NO. The existing authorization, offline
+queue and audit path handle every transition. **Checks:** web typecheck, changed-file lint,
+production build and diff check; 31 focused Vitest tests and both desktop and 320 px Playwright
+checks passed, including Later reason and cancel, Back, accessibility and overflow. **Remaining:**
+owner visual review in the local preview. The full-list Run view still calls the action Skip.
+
+**Continue run fix (2026-12-06):** the demo reproduced Continue run reopening the full
+checklist because the browser remembered List view. Continue links now request the guided
+flow explicitly and open the first Section with a pending Step, which opens at its first
+pending Step. The list switch remains available inside the Run. Explicit Section routes
+also open guided. If there are no pending Steps, the guide opens for review or completion.
+**Checks:** production build, web typecheck, lint on changed TypeScript, diff check and both
+desktop and phone Playwright checks, including switching to the list and then continuing from
+Procedures and Dashboard. Verified the multi-Section demo resumes at the first Kitchen Step
+with the in-card actions visible. **Security surface changed:** NO. The URL fragment is a
+presentation hint, and the same Run route and authorization load the data. **Remaining:** the
+full browser regression and owner review.
+
+**Approved action strip (2026-12-06):** the guided Step card uses one row of 48 px
+controls. Done or Hold to confirm sits apart from the grouped Later, Not applicable and
+More icons. More opens named Step and Section pickers, the Procedure overview, the full
+checklist and Run navigation. Step position stays above the actions. The existing
+hold duration, early cancellation, progress feedback and tap confirmation still apply.
+**Security surface changed:** NO. The presentation uses the existing Run transitions,
+authorized routes and account preference. **Checks:** web typecheck, changed-file lint,
+production build, diff check and 31 focused Vitest tests. Desktop and 320 px Playwright
+checks passed for aligned controls, early release, full keyboard hold, picker navigation
+and focus return, accessible presentation, no sideways scrolling and Procedure overview.
+Opened the updated critical Step in the local preview and verified the More entries.
+**Remaining:** owner visual review and the full browser regression.
 
 ### 22.3 A livelier Today
 
@@ -9278,6 +9331,21 @@ no new endpoint; the published weather uses the existing authorized Gazette prev
 **Remaining:** the owner's first message ended mid-sentence ("and since we get a proper …");
 real-phone check.
 
+**Wordmark follow-up (2026-12-06):** the shared application header gives the V, M and N
+enlarged, slightly lowered capitals in the active theme's brand colour. The base wordmark
+uses a local sans serif stack, with the established Places and Witch Forest typography.
+Existing compact icon-only header layouts and the accessible home link are preserved.
+Tokyo Nights font and palette alternatives were presented as mockups for owner selection.
+**Checks:** production build, diff check, 34 theme and contrast tests, and two all-theme
+navigation browser checks at 1440 px and 320 px. **Security surface changed:** NO.
+**Tokyo Nights selection (2026-12-06):** the owner chose Neon Sans. The local sans wordmark
+uses cyan V, violet M and magenta N with a steady treatment. Other themes keep their own
+brand colours, and Witch Forest and Places retain their theme typography. No font dependency
+or external font request. **Checks:** production build, changed-file lint, diff check, 34
+theme/contrast tests and both all-theme browser checks passed. Desktop verifies all three
+computed Tokyo Nights colours. **Security surface changed:** NO. **Remaining:** owner visual
+review of the local preview.
+
 ## 47 — The top bar on every page; weather opens the Daily Planet's weather (owner request 2026-11-21)
 
 **Request (owner, 2026-11-21):** "When I press on the clock the top menu bar is not there? … we
@@ -9658,3 +9726,107 @@ use the real application. No live provider key, charge or production Unraid depl
 The corrected all-theme navigation check passes on desktop and phone, including the Places
 dock. The original Guide CI failure was the stale scope-filter assertion; all other checks
 on dcab41c were green. A fresh complete CI run will gate the final release commit.
+
+**Live MCP triage (2026-11-23):** External assistants was on and an active ChatGPT grant
+included Workspace read access. VMN's browser checks returned the expected 401 challenge and
+200 responses for both OAuth discovery endpoints, with matching metadata. A read-only
+`list_workspaces` call still returned `-32603` after the owner refreshed the ChatGPT tools.
+Anubis rejected the available SSH identity. The operator confirmed both containers were running
+on `vmn-mcp`. Tunnel `/readyz` returned 503, and the probe from the tunnel network namespace
+using the host resolver could not resolve the VMN origin. The host lookup also failed, and the
+tunnel container was configured to use Docker's embedded DNS (`127.0.0.11`). Tunnel logs show
+MCP and OAuth discovery reached a resolved private address at startup but TCP 443 refused the
+connection. The startup catalog failed and polling was disabled. A probe from the tunnel
+namespace using the previously resolved address and normal certificate validation returned the
+expected HTTP 401. The operator restarted only the tunnel container. Readiness returned 200
+and a live read with the existing plugin successfully listed two authorized Workspaces.
+The cause of the initial connection refusal was not established.
+Diagnostic only. No application changes, security surface changes or grant changes.
+
+## Deferred owner follow-up — creation/editing flows and messaging setup (2026-12-05)
+
+**Status:** owner approved implementation on 2026-12-06. Local preview open for review.
+
+**Owner request:** open VMN in a browser and walk through its pages together to improve
+guided entry creation and easy editing, especially Procedures, Reminders and entry points
+from Calendar. Review the existing wizard solution before extending or replacing it.
+Make Telegram feel like personal user settings and help people through setup when they
+do not know how. Investigate Signal as a possible replacement; the owner would prefer
+to move away from Telegram if a suitable option exists.
+
+**Initial review:** Procedures already have staged phone authoring (15.2a), and
+`ScheduleDialog` stages phone Reminder creation/editing as Title → When → Details → Save.
+Calendar represents Schedule Occurrences, not a separate event engine. Telegram already
+separates the server-admin bot configuration from personal pairing in Account → Notifications;
+review discoverability, guidance and editing usability in the real UI before choosing changes.
+The upstream `signal-cli` project (https://github.com/AsamK/signal-cli) describes an unofficial
+server-notification/JSON-RPC interface requiring regular updates. This is a feasibility lead,
+not an approved integration or a verified replacement for Telegram.
+
+**Checks performed:** read-only source/documentation inspection and upstream Signal research;
+browser inventory found no existing tab, and local HTTP probes found no responding instance
+on ports 3200, 5173, 3000 or 3100. No actual browser walkthrough or runtime validation occurred.
+
+**Next time:** choose the owner's VMN URL or start the isolated local demo, then jointly review
+creation and editing on desktop and phone, including Back/Cancel, unsaved work, validation,
+repeat dates, responsibility and notification options. Review personal Telegram onboarding
+and administrator setup separately. Any Signal implementation needs its own accepted scope
+and security design under the notification/outbound-connection rules.
+
+**Implemented:** follow-up recorded only; no application changes, messaging configuration,
+new dependency, release or deployment. **Security surface changed:** NO.
+**Remaining:** the walkthrough, agreed design changes, implementation and validation.
+
+**2026-12-06 owner direction and proposal:** Guided flows show one step at a time on
+desktop and phone. Reuse the shared `PhoneEditorFlow` and action controls as the starting
+point for a general wizard. Creation advances through focused steps with explicit Save;
+editing lets people open the section they want, change it and save directly. For Telegram,
+propose a personal wizard in Account → Notifications with explicit instructions for what
+to do in the Telegram bot chat and how to return to VMN to confirm the displayed chat.
+The provider remains managed by server admins. For Procedures, propose visible actions
+that describe the result: Start new run, Continue run or View runs in progress, and a
+separate Schedule action. Today and Procedures use the same wording and link to the same
+unfinished Run. An intentional new Run remains possible when another is already active.
+Checked the current Procedure Start menu, Today and Occurrence links, shared phone flow
+and Telegram pairing UI in source. Proposal only, with no security surface change.
+
+**Gamification follow-up for owner review (2026-12-06):** Replace routine award overlays
+with brief feedback that clears on its own and leaves the next action available. For a
+server-confirmed one-point List check, show a small inline `+1 point` by the checked item
+or List heading, without moving the rows or covering controls. Give private lifetime
+milestones such as 50, 100, 150 and 200 a larger celebration using the existing companion
+art. Keep it clear of controls, let it clear on its own, and present a static version with
+reduced motion. Propose celebrating when a confirmed award crosses a milestone, including
+when it skips the exact number. Do not replay old milestones on page load. Check rapid
+List checks and milestone feedback on desktop and phone, including keyboard use and reduced
+motion. Reviewed the shared gamification module documentation and celebration registry.
+Presentation proposal only. Security surface changed: NO. Implementation and validation
+are pending owner review.
+
+**Implementation (2026-12-06):** New Procedures and Schedules use one visible stage on desktop
+and phone. Schedule editing can jump to a section and save directly. Calendar opens the existing
+Reminder wizard on the chosen date when Reminders is enabled and the user may manage Schedules.
+Procedures and Today use Continue run for existing executions. Procedures show the direct start
+and schedule actions, link a single active Run or list multiple runs with actor/time, and preserve
+the explicit warning before creating another. The Telegram account panel shows only the current
+setup step, gives instructions for the private bot chat and handles expired links. The shared
+points feedback auto-clears. Routine List gains appear near the List title. Confirmed crossings of
+multiples of 50 show a larger milestone with an existing companion and reduced-motion support.
+
+**Security surface changed:** NO. The UI uses existing server-authorized endpoints, chat
+confirmation, notification and gamification gates, and server-confirmed totals. No provider,
+credential, permissions, scoring rules or persistence changes. The Signal follow-up remains
+research only. User guide and shared workflow/module docs updated. The preview runs against
+the isolated demo database at http://127.0.0.1:3200/ for owner review.
+
+**Checks:** production web build, repository typecheck, lint on changed TypeScript and diff
+checks passed. Six focused Vitest files passed (68 tests), including Telegram presentation,
+notification and Procedure HTTP coverage. Five focused Playwright checks passed across desktop
+and phone, covering creation, edit shortcuts, draft preservation, selected Calendar dates,
+resuming the same Run, and inline List gain/milestone feedback. The points check used real List
+mutations and controlled account totals near a milestone. The wider desktop account regression
+was stopped during a later accessibility scan and has no complete result. Verified the local
+health response, checked the served asset against the latest build, and opened the browser tab.
+
+**Remaining:** owner walkthrough, full browser regression, and pairing against a real Telegram
+bot. The local demo uses its existing isolated accounts. No release or deployment.

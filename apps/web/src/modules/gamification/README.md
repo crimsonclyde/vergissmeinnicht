@@ -4,7 +4,7 @@ One bundled module serves every tool. Workspace admins enable `GAMIFICATION` thr
 
 ## Add a celebration
 
-Add one trusted entry to `CELEBRATION_STYLES` in `celebrations.tsx`: an ephemeral unique id, optional display name and a `render()` function. Selection is uniform across entries. The provider handles server confirmation, scope, dismissal and timeout. Styles contain presentation only: no requests, points, tracking, storage or authorization. Character art is local, transparent WebP; metadata/provenance is in `../../companions/ARTWORK.md`. New non-name text belongs in the i18n catalog.
+Add one trusted entry to `CELEBRATION_STYLES` in `celebrations.tsx`: an ephemeral unique id, optional display name and a `render()` function. Milestones choose among the named companions. The provider handles server confirmation, scope and timeout. Ordinary gains have a short text-only message, inline on Lists. Styles contain presentation only: no requests, points, tracking, storage or authorization. Character art is local, transparent WebP; metadata/provenance is in `../../companions/ARTWORK.md`. New non-name text belongs in the i18n catalog.
 
 Use semantic color tokens and keep the status/dismiss control readable in all themes. Decoration must not intercept pointer events, move focus or cause sideways scrolling. Stop motion under `prefers-reduced-motion`; hide purely decorative particles under forced colors. No downloaded code or user-selected renderer. Extend the browser's deterministic-style coverage for a new rendering behavior.
 

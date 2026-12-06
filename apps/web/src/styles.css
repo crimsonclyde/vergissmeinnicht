@@ -369,15 +369,26 @@ html {
   align-items: center;
   gap: 0.6rem;
   font-weight: 700;
-  /* Large bold text (≥ 14 pt): the brand colour of the wordmark needs 3:1 here, which every theme meets. */
   font-size: 1.2rem;
   letter-spacing: -0.01em;
   color: var(--text);
   text-decoration: none;
 }
 
+.brand-long {
+  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.025em;
+  white-space: nowrap;
+}
+
+/* Raise the capitals' visual weight while keeping the wordmark on one line. */
 .brand-accent {
+  display: inline-block;
   color: var(--brand);
+  font-size: 1.35em;
+  font-weight: 750;
+  line-height: 1;
+  vertical-align: -.055em;
 }
 
 /* The app icon (black tile, white flower): a thin border keeps the tile's edge visible on dark themes. */
@@ -2070,6 +2081,10 @@ a.button.primary {
 
 .calendar-actions {
   margin-inline-start: auto;
+}
+
+.calendar-create {
+  margin-block: .5rem .75rem;
 }
 
 .calendar-round {
@@ -6047,7 +6062,7 @@ a.today-row:hover .today-row-title {
   color: var(--accent-text);
 }
 
-/* One Section: a slim head, the Step as one large card, and the Step dots within thumb reach. */
+/* One Section: a slim heading and a Step card with its actions grouped in the footer. */
 .guide {
   display: flex;
   flex-direction: column;
@@ -6158,24 +6173,73 @@ a.today-row:hover .today-row-title {
   padding-top: 0.5rem;
 }
 
-.guide-actions .guide-done,
-.guide-actions .hold,
-.guide-actions .tap-confirm {
-  width: 100%;
-  min-height: 3.5rem;
-  font-size: 1.15rem;
-  border-radius: 14px;
+.guide-action-strip {
+  --guide-action-size: 3rem;
+  --guide-action-radius: .75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: start;
+  gap: .625rem;
 }
+
+.guide-primary-action { min-width: 0; }
+
+.guide-primary-action > :is(button, .stack) { width: 100%; }
+
+.guide-primary-action :is(.guide-done, .done-action, .hold, .guide-undo),
+.guide-secondary > button,
+.guide-secondary .more-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--guide-action-size);
+  height: var(--guide-action-size);
+  border-radius: var(--guide-action-radius);
+  padding: 0 .25rem;
+}
+
+.guide-primary-action .hold {
+  border-color: var(--state-done);
+  background: var(--state-done);
+  color: var(--state-done-text);
+  font-size: .875rem;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.guide-primary-action .hold-fill {
+  inset-block: auto 0;
+  height: .25rem;
+  background: var(--state-done-text);
+}
+.guide-primary-action .stack { gap: .25rem; }
+.guide-action-strip:has(.tap-confirm) .guide-primary-action { grid-column: 1 / -1; }
+.guide-action-strip:has(.tap-confirm) .guide-secondary { display: none; }
 
 .guide-secondary {
   display: flex;
-  gap: 0.5rem;
+  grid-column: 2;
+  background: var(--surface-raised);
+  border-radius: var(--guide-action-radius);
 }
 
-.guide-secondary button {
-  flex: 1 1 0;
-  min-width: 0;
+.guide-secondary > button,
+.guide-secondary .more-menu-button {
+  width: var(--guide-action-size);
+  min-width: var(--guide-action-size);
+  border: 0;
+  background: transparent;
+  color: var(--text);
 }
+
+.guide-secondary > button:hover:not(:disabled),
+.guide-secondary .more-menu-button:hover,
+.guide-secondary .more-menu-button[aria-expanded='true'] { background: var(--accent-soft); }
+
+.guide-picker li + li { margin-top: .25rem; }
+.guide-picker li > button { display: flex; justify-content: space-between; gap: .5rem; width: 100%; text-align: start; }
+.guide-picker li > button > span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.guide-picker [aria-current] { border-color: var(--accent); }
 
 .guide-card form {
   width: 100%;
@@ -6260,76 +6324,6 @@ a.today-row:hover .today-row-title {
   .guide-card:not([data-cheer='true']) {
     animation: guide-slide 220ms ease-out;
   }
-}
-
-.guide-nav {
-  position: sticky;
-  bottom: calc(var(--safe-bottom) + 0.5rem);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-raised);
-}
-
-.guide-dots {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0;
-  min-width: 0;
-}
-
-.guide-dots > li + li {
-  margin-top: 0;
-}
-
-/* Each dot is a 44 px target; the visible dot is drawn inside it. */
-.guide-dot {
-  position: relative;
-  min-width: 1.6rem;
-  min-height: 2.75rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.guide-dot::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0.7rem;
-  height: 0.7rem;
-  border: 2px solid var(--border-strong);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.guide-dot[data-state='DONE']::after {
-  background: var(--state-done);
-  border-color: var(--state-done);
-}
-
-.guide-dot[data-state='SKIPPED']::after {
-  background: var(--state-skipped);
-  border-color: var(--state-skipped);
-}
-
-.guide-dot[data-state='NOT_APPLICABLE']::after {
-  background: var(--state-na);
-  border-color: var(--state-na);
-}
-
-.guide-dot[aria-current='step']::after {
-  width: 1rem;
-  height: 1rem;
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 /* The end of a Section or of the Run: big ring, a few words, the one way on. */
@@ -6821,11 +6815,19 @@ a.button.today-hero-go {
 .personal-points { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; color: var(--text); }
 .menu-points { padding: .6rem 1rem; }
 .progress-summary { margin-bottom: 1rem; }
-.progress-cheer { position: fixed; bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); right: 1rem; max-width: min(26rem, calc(100% - 2rem)); z-index: 60; display: flex; align-items: center; gap: .75rem; padding: 1rem; border: 1px solid var(--border-strong); border-radius: 1.25rem; background: var(--surface-raised); color: var(--text); box-shadow: 0 1rem 3rem rgb(0 0 0 / 20%); }
-.progress-cheer small { display: block; color: var(--text-muted); }
-.progress-cheer-copy { min-width: 0; overflow-wrap: anywhere; }
-.progress-companion-name { margin-bottom: .2rem; font-weight: 600; }
-.progress-cheer > button { flex: none; }
+.progress-gain, .progress-milestone {
+  position: fixed; z-index: 60; pointer-events: none;
+  background: var(--surface-raised); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: 1rem;
+  max-width: calc(100% - 2rem);
+}
+.progress-gain { inset-inline-end: 1rem; bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); padding: .3rem .65rem; }
+.progress-milestone {
+  inset-inline: 0; margin-inline: auto; top: max(5rem, env(safe-area-inset-top));
+  width: max-content; display: flex; align-items: center; gap: .75rem; padding: 1rem 1.25rem;
+  font-size: 1.25rem; box-shadow: 0 .75rem 2rem rgb(0 0 0 / 20%);
+}
+.list-point-feedback { display: block; min-height: 1.25rem; font-size: .875rem; color: var(--text-muted); }
 .progress-companion { flex: none; width: 4.5rem; height: 4.5rem; object-fit: contain; animation: progress-hop .5s ease-out 1; }
 @keyframes progress-hop { 50% { transform: translateY(-.4rem) rotate(-7deg); } }
 @media (prefers-reduced-motion: reduce) { .progress-companion { animation: none; } }

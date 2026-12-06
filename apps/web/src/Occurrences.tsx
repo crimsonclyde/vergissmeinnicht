@@ -208,7 +208,7 @@ export function OccurrenceItem(props: {
         </div>
         <div className="item-actions">
           {item.state === 'IN_PROGRESS' && item.run !== null ? (
-            <Link href={paths.run(props.workspaceId, item.run.id)} className="button primary" aria-label={t('home.continueNamed', { title: schedule.title })}>
+            <Link href={paths.resumeRun(props.workspaceId, item.run.id)} className="button primary" aria-label={t('home.continueNamed', { title: schedule.title })}>
               {t('home.continue')} <UiIcon name="forward" />
             </Link>
           ) : isProcedure ? (
@@ -472,7 +472,7 @@ export function ActiveRunItem({ workspaceId, run }: { workspaceId: string; run: 
           </span>
         </div>
         <div className="item-actions">
-          <Link href={paths.run(workspaceId, run.id)} className="button primary" aria-label={t('home.continueNamed', { title: run.title })}>
+          <Link href={paths.resumeRun(workspaceId, run.id)} className="button primary" aria-label={t('home.continueNamed', { title: run.title })}>
             {t('home.continue')} <UiIcon name="forward" />
           </Link>
         </div>

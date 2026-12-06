@@ -168,10 +168,11 @@ export function nextUp(upcoming: readonly Occurrence[], now: Date = new Date()):
     .slice(0, NEXT_UP_ROWS);
 }
 
-/** Calendar: the next open dates of the coming 90 days as a short agenda. */
-export function agenda(upcoming: readonly Occurrence[]): Occurrence[] {
+/** Calendar: the next open dates of the coming 90 days beyond the rows already in Next up. */
+export function agenda(upcoming: readonly Occurrence[], shownInNextUp: readonly Occurrence[] = []): Occurrence[] {
+  const shownIds = new Set(shownInNextUp.map((item) => item.id));
   return upcoming
-    .filter((item) => item.state === 'OPEN')
+    .filter((item) => item.state === 'OPEN' && !shownIds.has(item.id))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.time ?? '').localeCompare(b.time ?? ''))
     .slice(0, CALENDAR_ROWS);
 }

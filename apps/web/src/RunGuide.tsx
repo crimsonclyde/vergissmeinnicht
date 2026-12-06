@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RunDetail, RunSection, RunStep, StepState } from './api.ts';
 import { HoldToConfirm } from './HoldToConfirm.tsx';
+import { MoreMenu, type MoreMenuItem } from './MoreMenu.tsx';
 import { formatWhen, t } from './i18n/index.ts';
 import { usePreferences } from './preferences.tsx';
 import { AppIcon, sectionIcon } from './procedure-icons.tsx';
 import { ReasonForm, StateBadge, policyFor, type StepAction } from './Runs.tsx';
+import { navigate, paths } from './router.tsx';
 import { StepImage } from './StepImage.tsx';
 import { StepMarks } from './StepMarks.tsx';
 import { TapToConfirm } from './TapToConfirm.tsx';
@@ -135,14 +137,14 @@ function MainAction(props: { step: RunStep; disabled: boolean; onDone: () => voi
   const { criticalConfirm } = usePreferences().preferences;
   if (props.step.critical) {
     return criticalConfirm === 'tap-confirm' ? (
-      <TapToConfirm label={props.step.title} disabled={props.disabled} onConfirm={props.onDone} />
+      <TapToConfirm label={props.step.title} disabled={props.disabled} onConfirm={props.onDone} iconOnly />
     ) : (
       <HoldToConfirm label={props.step.title} disabled={props.disabled} onConfirm={props.onDone} />
     );
   }
   return (
-    <button type="button" className="done-action guide-done" disabled={props.disabled} aria-label={t('step.doneName', { title: props.step.title })} onClick={props.onDone}>
-      <UiIcon name="check" size="1.3em" /> {t('guide.done')}
+    <button type="button" className="done-action guide-done" disabled={props.disabled} aria-label={t('step.doneName', { title: props.step.title })} title={t('guide.done')} onClick={props.onDone}>
+      <UiIcon name="check" size={20} />
     </button>
   );
 }
@@ -182,6 +184,16 @@ export function SectionGuide(props: {
   const [transition, setTransition] = useState<{ stepId: string } | null>(null);
   const [finished, setFinished] = useState(false);
   const [asking, setAsking] = useState<StepState | null>(null);
+  const [picker, setPicker] = useState<'steps' | 'sections' | null>(null);
+  const pickerRef = useRef<HTMLDialogElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const pickerTitleId = useId();
+  useEffect(() => {
+    if (picker !== null && !pickerRef.current?.open) {
+      pickerRef.current?.showModal();
+      pickerRef.current?.querySelector<HTMLButtonElement>('[aria-current]')?.focus();
+    }
+  }, [picker]);
   const latest = useRef(steps);
   useEffect(() => {
     latest.current = steps;
@@ -236,12 +248,55 @@ export function SectionGuide(props: {
     else setAsking(to);
   };
 
-  const backLabel = props.hasOverview ? t('guide.backToSections') : t('runs.back');
+  const closePicker = () => {
+    pickerRef.current?.close();
+  };
+  const menuItems: MoreMenuItem[] = [
+    ...(steps.length > 0 ? [{ label: t('guide.steps'), onSelect: () => setPicker('steps') }] : []),
+    { label: t('guide.sections'), onSelect: () => setPicker('sections') },
+    { label: t('guide.procedureOverview'), onSelect: () => navigate(paths.procedure(props.workspaceId, props.run.procedureId)) },
+    { label: t('guide.showList'), onSelect: props.onList },
+    { label: t(props.hasOverview ? 'guide.runOverview' : 'guide.backToDashboard'), onSelect: props.onBack },
+  ];
+  if (!finished && steps.length > 0 && done === steps.length) {
+    menuItems.splice(2, 0, { label: t('guide.finishSection'), onSelect: () => setFinished(true) });
+  }
+  const menuButton = (
+    <div className="guide-menu" ref={menuRef}>
+      <MoreMenu label={t('guide.moreActions')} items={menuItems} buttonText={<UiIcon name="more" size={20} />} />
+    </div>
+  );
+  const navigationPicker = picker !== null && (
+    <dialog ref={pickerRef} className="dialog guide-picker" aria-labelledby={pickerTitleId} onClose={() => {
+      setPicker(null);
+      menuRef.current?.querySelector<HTMLButtonElement>('.more-menu-button')?.focus();
+    }}>
+      <div className="stack">
+        <h3 id={pickerTitleId}>{t(picker === 'steps' ? 'guide.steps' : 'guide.sections')}</h3>
+        <ul className="plain-list">
+          {picker === 'steps' ? steps.map((each, i) => (
+            <li key={each.id}>
+              <button type="button" aria-current={position === i ? 'step' : undefined} onClick={() => { closePicker(); setFinished(false); go(i); }}>
+                <span>{i + 1}. {each.title}</span><StateBadge state={each.state} />
+              </button>
+            </li>
+          )) : props.run.sections.map(each => (
+            <li key={each.id}>
+              <button type="button" aria-current={each.id === section.id ? 'location' : undefined} onClick={() => {
+                closePicker();
+                if (each.id !== section.id) props.onOpenSection(each.id);
+              }}>
+                <span>{each.title}</span><span>{resolvedCount(each.steps)}/{each.steps.length}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={closePicker}>{t('common.cancel')}</button>
+      </div>
+    </dialog>
+  );
   const header = (
     <div className="guide-head">
-      <button type="button" className="icon-button" aria-label={backLabel} title={backLabel} onClick={props.onBack}>
-        <UiIcon name="back" />
-      </button>
       <h2 className="guide-head-title">
         <AppIcon name={sectionIcon(section)} decorative />
         <strong>{section.title}</strong>
@@ -249,9 +304,6 @@ export function SectionGuide(props: {
       <span className="guide-head-count" aria-hidden="true">
         {done}/{steps.length}
       </span>
-      <button type="button" className="icon-button" aria-label={t('guide.showList')} title={t('guide.showList')} onClick={props.onList}>
-        <UiIcon name="lists" />
-      </button>
     </div>
   );
   const bar = (
@@ -272,7 +324,7 @@ export function SectionGuide(props: {
     return (
       <section className="guide" aria-label={t('run.sectionLabel', { title: section.title })}>
         {header}
-        <p className="card muted">{t('guide.emptySection')}</p>
+        <div className="card"><p className="muted">{t('guide.emptySection')}</p>{menuButton}{navigationPicker}</div>
       </section>
     );
   }
@@ -293,15 +345,12 @@ export function SectionGuide(props: {
             props.finish
           )}
           <div className="row guide-finish-more">
-            {props.hasOverview && (
-              <button type="button" className="quiet" onClick={props.onBack}>
-                <UiIcon name="grid" /> {t('guide.sections')}
-              </button>
-            )}
             <button type="button" className="quiet" onClick={() => { setFinished(false); go(0); }}>
               <UiIcon name="undo" /> {t('guide.review')}
             </button>
           </div>
+          {menuButton}
+          {navigationPicker}
         </div>
         {props.liveNotice}
       </section>
@@ -341,58 +390,36 @@ export function SectionGuide(props: {
         {transitioning && (
           <p className="muted" role="status">{step.state === 'PENDING' ? t('guide.saving') : t(`state.${step.state}`)}</p>
         )}
-        {props.canExecute && !transitioning && asking === null && (
-          <div className="guide-actions">
-            {step.state === 'PENDING' ? (
-              <>
-                <MainAction step={step} disabled={busy} onDone={() => act(step, { to: 'DONE' })} />
-                <div className="guide-secondary">
-                  <button type="button" className="step-secondary" disabled={busy} onClick={() => choose(step, 'SKIPPED')}>
-                    <UiIcon name="skip" /> {t('step.skip')}
-                  </button>
-                  <button type="button" className="step-secondary" disabled={busy} onClick={() => choose(step, 'NOT_APPLICABLE')}>
-                    <UiIcon name="notApplicable" /> {t('step.notApplicable')}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <button type="button" className="quiet" disabled={busy} aria-label={t('step.undo', { title: step.title })} onClick={() => act(step, { to: 'PENDING' })}>
-                <UiIcon name="undo" /> {t('step.undoShort')}
-              </button>
+        <div className="guide-actions" role="group" aria-label={t('guide.stepActions')}>
+          {asking !== null && <ReasonForm step={step} to={asking} deferLabel onCancel={() => setAsking(null)} onSubmit={(reason) => act(step, { to: asking, reason })} />}
+          <div className="guide-action-strip">
+            {props.canExecute && !transitioning && asking === null && (
+              <div className="guide-primary-action">
+                {step.state === 'PENDING'
+                  ? <MainAction key={step.id} step={step} disabled={busy} onDone={() => act(step, { to: 'DONE' })} />
+                  : <button type="button" className="quiet guide-undo" disabled={busy} aria-label={t('step.undo', { title: step.title })} title={t('step.undoShort')} onClick={() => act(step, { to: 'PENDING' })}>
+                      <UiIcon name="undo" size={20} />
+                    </button>}
+              </div>
             )}
+            <div className="guide-secondary">
+              {props.canExecute && step.state === 'PENDING' && !transitioning && asking === null && (
+                <>
+                  <button type="button" aria-label={t('guide.later')} title={t('guide.later')} disabled={busy} onClick={() => choose(step, 'SKIPPED')}>
+                    <UiIcon name="clock" size={20} />
+                  </button>
+                  <button type="button" aria-label={t('step.notApplicable')} title={t('step.notApplicable')} disabled={busy} onClick={() => choose(step, 'NOT_APPLICABLE')}>
+                    <UiIcon name="notApplicable" size={20} />
+                  </button>
+                </>
+              )}
+              {menuButton}
+            </div>
           </div>
-        )}
-        {asking !== null && <ReasonForm step={step} to={asking} onCancel={() => setAsking(null)} onSubmit={(reason) => act(step, { to: asking, reason })} />}
+          {navigationPicker}
+        </div>
       </article>
       {props.liveNotice}
-      <nav className="guide-nav" aria-label={t('guide.stepsNav')}>
-        <button type="button" className="icon-button" disabled={position === 0} aria-label={t('guide.previous')} title={t('guide.previous')} onClick={() => go(position - 1)}>
-          <UiIcon name="back" />
-        </button>
-        <ol className="plain-list guide-dots">
-          {steps.map((each, dot) => (
-            <li key={each.id}>
-              <button
-                type="button"
-                className="guide-dot"
-                data-state={each.state}
-                aria-current={dot === position ? 'step' : undefined}
-                aria-label={t('guide.dot', { number: dot + 1, title: each.title, state: t(`state.${each.state}`) })}
-                onClick={() => go(dot)}
-              />
-            </li>
-          ))}
-        </ol>
-        {position < steps.length - 1 ? (
-          <button type="button" className="icon-button" aria-label={t('guide.next')} title={t('guide.next')} onClick={() => go(position + 1)}>
-            <UiIcon name="forward" />
-          </button>
-        ) : (
-          <button type="button" className="icon-button" disabled={done < steps.length} aria-label={t('guide.finishSection')} title={t('guide.finishSection')} onClick={() => setFinished(true)}>
-            <UiIcon name="check" />
-          </button>
-        )}
-      </nav>
     </section>
   );
 }

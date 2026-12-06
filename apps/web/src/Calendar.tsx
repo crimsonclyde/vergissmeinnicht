@@ -27,7 +27,7 @@ import { UiIcon } from './ui-icons.tsx';
 import { useOffline } from './offline/OfflineProvider.tsx';
 import { AppIcon } from './procedure-icons.tsx';
 import { browserTimeZone, todayIn } from './schedule-dates.ts';
-import { recurrenceLabel } from './ScheduleDialog.tsx';
+import { recurrenceLabel, ScheduleDialog } from './ScheduleDialog.tsx';
 
 /** Other members' changes appear without reloading, like on Home. */
 const REFRESH_MS = 30_000;
@@ -98,7 +98,7 @@ function ProjectedItem({ entry }: { entry: Extract<CalendarEntry, { status: 'PRO
  * Read-only towards the server apart from those actions: no drag-and-drop. Other calendar apps can subscribe to
  * it read-only through a private link (39, `CalendarSubscribe`); nothing is read from them.
  */
-export function Calendar(props: { workspaceId: string; userId: string; canStart: boolean; canSchedule: boolean; canExecute: boolean; onOpenRun: (runId: string) => void }) {
+export function Calendar(props: { workspaceId: string; userId: string; canCreateReminder: boolean; canStart: boolean; canSchedule: boolean; canExecute: boolean; onOpenRun: (runId: string) => void }) {
   const { workspaceId } = props;
   const { reportReachable, reportUnreachable } = useOffline();
   const today = todayIn(browserTimeZone());
@@ -109,6 +109,7 @@ export function Calendar(props: { workspaceId: string; userId: string; canStart:
   const filtering = filters.statuses.length !== DEFAULT_FILTERS.statuses.length || filters.responsible !== DEFAULT_FILTERS.responsible || filters.type !== DEFAULT_FILTERS.type;
   /** Folded away until used, so the dates come first — but open when a remembered filter hides entries. */
   const [filtersOpen, setFiltersOpen] = useState(filtering);
+  const [reminderDate, setReminderDate] = useState<string | null>(null);
   const [subscribing, setSubscribing] = useState(false);
   const [range, setRange] = useState<CalendarRange | null>(null);
   const [members, setMembers] = useState<readonly PersonRef[] | null>(null);
@@ -333,6 +334,10 @@ export function Calendar(props: { workspaceId: string; userId: string; canStart:
           </label>
         </div>
       )}
+      {props.canCreateReminder && <div className="row calendar-create">
+        <button type="button" disabled={selectedPast} onClick={() => setReminderDate(selected)}><UiIcon name="add" /> {t('home.newReminder')}</button>
+        <small className="muted">{formatCalendarDate(selected)}</small>
+      </div>}
       {message !== null && <p role="alert">{message}</p>}
       {loaded === null && message === null && <p role="status">{t('common.loading')}</p>}
       {loaded?.truncated === true && <p role="note">{t('calendar.truncated')}</p>}
@@ -432,6 +437,7 @@ export function Calendar(props: { workspaceId: string; userId: string; canStart:
                 </span>
                 <span>{dayHeading(date)}</span>
               </h3>
+              {props.canCreateReminder && date >= today && <button type="button" onClick={() => setReminderDate(date)}>{t('home.newReminder')}</button>}
               <ul className="plain-list" aria-labelledby={`agenda-${date}`}>
                 {(byDay.get(date) ?? []).map(row)}
               </ul>
@@ -439,6 +445,10 @@ export function Calendar(props: { workspaceId: string; userId: string; canStart:
           ))}
         </div>
       )}
+      {reminderDate !== null && props.canCreateReminder && <ScheduleDialog kind="REMINDER" suggestedDate={reminderDate} members={members}
+        onClose={() => setReminderDate(null)}
+        onSubmit={async (input) => { await api.createSchedule(workspaceId, input); load(); }}
+      />}
       {subscribing && <CalendarSubscribe workspaceId={workspaceId} onClose={() => setSubscribing(false)} />}
     </section>
   );

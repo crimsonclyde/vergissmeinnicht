@@ -1,3 +1,4 @@
+import { ListPointFeedback } from './Progress.tsx';
 import type { ListKind } from '@vergissmeinnicht/domain';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { ApiError, api, isNetworkError, listCoverUrl, messageFor, type ListChangeInput, type ListDetail, type ListItem, type ListItemInput, type ListSummary, type RemovedListItem } from './api.ts';
@@ -645,6 +646,7 @@ function ListPage(props: { workspaceId: string; listId: string; canEdit: boolean
             src={offline.online && list.coverId ? listCoverUrl(workspaceId, list.id, list.coverId, 'thumbnail') : undefined} />
           <div>
             <h2 id="list-heading">{list.title}</h2>
+            <ListPointFeedback listId={list.id} />
             <p className="muted page-lead">{kindLabel(list.kind)} · {listProgress(list.kind, open.length, checked.length)}</p>
             {offline.online && list.coverId && <a href={listCoverUrl(workspaceId, list.id, list.coverId, 'original')} download>{t('lists.coverDownload')}</a>}
           </div>

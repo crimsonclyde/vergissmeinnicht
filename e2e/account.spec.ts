@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { TOTP } from 'otpauth';
 import { serverEnv } from '../playwright.config.ts';
 import { expectAccessible } from './a11y.ts';
@@ -51,6 +51,14 @@ async function openPlugins(page: Page) {
 /** A named section of a settings area (Profile & settings, Workspace settings, Server admin). */
 async function settingsSection(page: Page, area: 'Profile & settings' | 'Workspace settings' | 'Server administration', section: string) {
   await page.getByRole('navigation', { name: area }).getByRole('link', { name: section, exact: true }).click();
+}
+
+async function showFullRunList(scope: Locator) {
+  const more = scope.getByRole('button', { name: 'More step actions', exact: true });
+  const list = scope.getByRole('button', { name: 'Show all Steps as a list', exact: true });
+  await expect(more.or(list).first()).toBeVisible();
+  if (await more.isVisible()) await more.click();
+  await list.click();
 }
 
 test('first server admin: bootstrap link, account creation, sign-in, Workspace creation, Procedure authoring with Sections and Steps, export/import/duplicate/restore, starting, executing, completing and aborting Runs, TOTP enrollment, TOTP sign-in and operator TOTP recovery', async ({ page, browser }, testInfo) => {
@@ -369,30 +377,26 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await addButton.click();
   await chooser.getByRole('button', { name: /Procedure/ }).click();
 
-  // The builder (15.2) opens at once: no date, no wizard, the global navigation steps aside.
+  // Create through the desktop wizard, then enhance the saved outline in the editor.
   await expect(page).toHaveURL(/\/procedures\/new$/);
   await expect(sections).toBeHidden();
   const builderState = page.locator('.builder-state');
   await expect(builderState).toHaveText('Not saved yet');
-  // Saving without a name: nothing is sent, the field says what is missing, nothing typed is lost.
-  await page.getByPlaceholder('Add a step…').fill('Close windows');
-  await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Save procedure' }).click();
+  const wizard = page.getByRole('navigation', { name: 'Procedure actions' });
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByLabel('Procedure name')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByText('Please enter a title.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Step 1: Close windows/ })).toBeVisible();
-  await expect(page).toHaveURL(/\/procedures\/new$/);
   await expectAccessible(page, 'builder with a validation error');
   await page.getByLabel('Procedure name').fill('Leave the house');
-  await expect(builderState).toHaveText(/Unsaved changes/);
-  // Leaving with unsaved changes asks first; declining stays, with everything in place.
-  page.once('dialog', (dialog) => {
-    expect(dialog.message()).toContain('not saved');
-    void dialog.dismiss();
-  });
-  await page.getByRole('button', { name: 'Back to Procedures' }).click();
-  await expect(page).toHaveURL(/\/procedures\/new$/);
+  page.once('dialog', dialog => void dialog.dismiss());
+  await wizard.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByLabel('Procedure name')).toHaveValue('Leave the house');
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Add step', exact: true }).click();
+  await page.getByLabel('Step title', { exact: true }).fill('Close windows');
+  await wizard.getByRole('button', { name: 'Apply step', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Save procedure', exact: true }).click();
+  await page.getByRole('article').getByRole('link', { name: 'Edit', exact: true }).click();
   // Description, icon and tags are under Details.
   await page.getByText('Details', { exact: true }).click();
   await page.getByLabel('Description', { exact: true }).fill('Windows closed?\n<b>Stove off</b>');
@@ -615,11 +619,11 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await page.getByRole('button', { name: 'Save procedure' }).click();
   await expect(page).toHaveURL(/\/procedures\/[0-9a-f-]{36}\/edit$/);
   await expect(builderState).toHaveText(/Saved/);
-  await expect(page.getByRole('button', { name: 'Start Leave the house' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start new run' })).toBeVisible();
   // Phone: a dedicated full-screen Step editor; Preview and Save stay within reach; nothing scrolls sideways.
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
-  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Save procedure', exact: true })).toBeInViewport();
   await expectAccessible(page, 'builder at 320 px');
   await page.getByRole('button', { name: /^Step 1: Close windows/ }).click();
   await expect(editor).toBeVisible();
@@ -878,13 +882,12 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   for (let i = 0; i < 2; i++) {
     await sections.getByRole('link', { name: 'Procedures' }).click();
     await page.getByRole('list', { name: 'Procedures' }).getByRole('link').first().click();
-    await procedure.getByRole('button', { name: 'Start Leave the flat' }).click();
-    await procedure.getByRole('button', { name: 'Start now' }).click();
+    await procedure.getByRole('button', { name: i === 0 ? 'Start new run' : 'Start another run', exact: true }).click();
     if (i === 1) {
       const warning = page.getByRole('dialog', { name: 'Already in progress' });
       await expect(warning).toContainText('“Leave the flat” already has an active execution, started by Ada Admin');
       await expectAccessible(page, 'already-active warning');
-      await warning.getByRole('button', { name: 'Start another anyway' }).click();
+      await warning.getByRole('button', { name: 'Start another run' }).click();
     }
     await expect(page).toHaveURL(/\/w\/[0-9a-f-]{36}\/runs\/[0-9a-f-]{36}$/);
     await expect(run.getByRole('heading', { name: 'Travel Leave the flat', level: 2 })).toBeVisible();
@@ -929,6 +932,7 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
 
   // Execute: Done, Skip with a required reason, Undo — in the full list (the guided view is checked below).
   await pickUp.getByRole('link').click();
+  await showFullRunList(run);
 
   // A second device of the same person follows the Run live (6.1).
   const secondDevice = await browser.newContext(testInfo.project.use.baseURL === undefined ? {} : { baseURL: testInfo.project.use.baseURL });
@@ -941,8 +945,8 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await page2.goto(page.url());
   const run2 = page2.getByRole('article');
   const stepItem2 = (title: string) => run2.getByRole('listitem').filter({ hasText: title });
+  await showFullRunList(run2);
   await expect(run2).toContainText('● Live');
-  await run2.getByRole('button', { name: 'Show all Steps as a list' }).click();
   await expect(run).toContainText('● Live');
 
   await run.getByRole('button', { name: 'Done: Close windows' }).click();
@@ -1079,7 +1083,8 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await page.getByRole('button', { name: 'Go to Dashboard' }).click();
   await expect(page.getByRole('list', { name: 'Continue' })).toHaveCount(0);
   await page.getByRole('region', { name: 'Pick up where you left off' }).getByRole('link').click();
-  await run.getByRole('button', { name: 'Guided view' }).click();
+  await run.getByRole('button', { name: 'More step actions', exact: true }).click();
+  await run.getByRole('button', { name: 'Run overview', exact: true }).click();
   const tiles = run.getByRole('list', { name: 'Sections' });
   await expect(tiles.getByRole('button')).toHaveText([/Upstairs/, /Ground floor/]);
   await expectAccessible(page, 'guided run: sections');
@@ -1098,7 +1103,8 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   expect(await noSidewaysScroll()).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
   // Back returns to the Sections; the Upstairs tile is finished.
-  await groundFloor.getByRole('button', { name: 'Back to Sections' }).click();
+  await groundFloor.getByRole('button', { name: 'More step actions', exact: true }).click();
+  await groundFloor.getByRole('button', { name: 'Run overview', exact: true }).click();
   await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/);
   await expect(tiles.getByRole('button', { name: /Upstairs/ })).toHaveAttribute('data-finished', 'true');
 
@@ -1270,8 +1276,7 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await card.getByRole('button', { name: 'Pin to the top (only for me)' }).click();
   await expect(card.getByRole('img', { name: 'Pinned (only for you)' })).toBeVisible();
   // Start now, directly from the card (no need to open the Procedure first); abort it again.
-  await card.getByRole('button', { name: 'Start Leave the flat' }).click();
-  await card.getByRole('button', { name: 'Start now' }).click();
+  await card.getByRole('button', { name: 'Start new run' }).click();
   await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/);
   await run.getByRole('button', { name: 'Abort…' }).click();
   await run.getByRole('button', { name: 'Abort', exact: true }).click();
@@ -1285,11 +1290,11 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   };
   const schedule = async (date: string, reminders: 'custom' | 'none') => {
     await sections.getByRole('link', { name: 'Procedures' }).click();
-    await card.getByRole('button', { name: 'Start Leave the flat' }).click();
     await card.getByRole('button', { name: 'Schedule…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Schedule “Leave the flat”' });
     await expect(dialog).toContainText('Nothing starts by itself');
     await dialog.getByLabel('Date', { exact: true }).fill(date);
+    await dialog.getByRole('button', { name: 'Next', exact: true }).click();
     // Notifications are folded behind a summary that shows the default ("On the due date").
     await expect(dialog.locator('summary').last()).toHaveText(/Reminders\s*On the due date/);
     await dialog.locator('summary', { hasText: 'Reminders' }).click();
@@ -1372,6 +1377,7 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await expect(page.getByRole('list', { name: 'Continue' })).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Needs attention' })).toHaveCount(0);
   await pickUpAgain.getByRole('link', { name: 'Continue Leave the flat' }).click();
+  await showFullRunList(run);
   await run.getByRole('button', { name: 'Abort…' }).click();
   await run.getByRole('button', { name: 'Abort', exact: true }).click();
   await expect(run.getByRole('status').filter({ hasText: 'Aborted by Ada Admin' })).toBeVisible();
@@ -1385,16 +1391,18 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await page.getByRole('dialog', { name: 'What would you like to add?' }).getByRole('button', { name: /Reminder/ }).click();
   await expect(page).toHaveURL(/\/reminders\/new$/);
   const newReminder = page.getByRole('dialog', { name: 'New reminder' });
-  await expect(newReminder.getByLabel('What')).toBeFocused();
+  await expect(newReminder.getByLabel('What')).toBeVisible();
   await expect(newReminder.locator('summary')).toHaveText([/Repeat\s*Once/, /Notes\s*None/, /Responsible\s*Shared \(anyone\)/, /Reminders\s*On the due date/]);
   await expect(newReminder.getByLabel('On fixed dates')).toBeHidden();
   await newReminder.getByLabel('What').fill('Pay annual tax');
+  await newReminder.getByRole('button', { name: 'Next', exact: true }).click();
   await newReminder.getByLabel('Date', { exact: true }).fill(localDate(0));
   await newReminder.locator('summary', { hasText: 'Repeat' }).click();
   await newReminder.getByLabel('On fixed dates').check();
   await newReminder.getByLabel('Unit', { exact: true }).selectOption({ label: 'years' });
   await expect(newReminder).toContainText('Dates stay fixed, even when one is done late.');
   await expect(newReminder.locator('summary', { hasText: 'Repeat' })).toContainText('Every year');
+  await newReminder.getByRole('button', { name: 'Next', exact: true }).click();
   await newReminder.locator('summary', { hasText: 'Responsible' }).click();
   await newReminder.getByLabel('Responsible').selectOption({ label: 'Ada Admin' });
   await newReminder.locator('summary', { hasText: 'Reminders' }).click();
@@ -2188,7 +2196,9 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await expect(linkedReminder.getByLabel('What')).toHaveValue('Water bill March'); // proposed from the document; nothing is created yet
   await expect(linked).toContainText('Not linked to anything yet.');
   await linkedReminder.getByLabel('What').fill('Pay water bill');
+  await linkedReminder.getByRole('button', { name: 'Next', exact: true }).click();
   await linkedReminder.getByLabel('Date', { exact: true }).fill(localDate(20));
+  await linkedReminder.getByRole('button', { name: 'Next', exact: true }).click();
   await linkedReminder.getByRole('button', { name: 'Create reminder' }).click();
   await expect(linked.getByRole('status')).toHaveText('“Pay water bill” is scheduled and linked to this document.');
   await expect(linked.getByRole('listitem')).toHaveText([/Reminder: Pay water bill.*Due /]);
@@ -2649,7 +2659,9 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   const workReminder = page.getByRole('dialog', { name: 'New reminder' });
   await expect(workReminder.getByLabel('What')).toHaveValue('Boiler service');
   await workReminder.getByLabel('What').fill('Service the boiler');
+  await workReminder.getByRole('button', { name: 'Next', exact: true }).click();
   await workReminder.getByLabel('Date', { exact: true }).fill(localDate(0));
+  await workReminder.getByRole('button', { name: 'Next', exact: true }).click();
   await workReminder.getByRole('button', { name: 'Create reminder' }).click();
   await expect(recordLinks.getByRole('status')).toHaveText('“Service the boiler” is scheduled and linked to this record.');
   await expect(recordLinks.getByRole('listitem')).toHaveText([/^Execution: /, /^Document: Water bill March/, /^Reminder: Service the boiler/]);
@@ -2772,7 +2784,9 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await page.getByRole('button',{name:'Warranty reminder…',exact:true}).click();
   const warrantyDialog=page.getByRole('dialog',{name:'New reminder'});
   await expect(warrantyDialog.getByLabel('What')).toHaveValue('Warranty ends: House boiler');
+  await warrantyDialog.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(warrantyDialog.getByLabel('Date',{exact:true})).toHaveValue('2028-01-31');
+  await warrantyDialog.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(warrantyDialog).not.toContainText('DEMO-SERIAL-123');
   await expect(warrantyDialog).toContainText('1 month before');
   await expectAccessible(page,'reviewed warranty reminder');
@@ -3174,64 +3188,38 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await referenceForm.getByLabel('Detail 1: value',{exact:true}).fill('24 V');
   await referenceForm.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Terrace supply',exact:true})).toBeVisible();
-  // The backend tests cover actual scoring/caps. Drive deterministic server-total responses here
-  // to exercise every visual style even when this long flow has already reached its daily cap.
-  let celebrationPoints = ((await requestForPlaces('/api/account/progress')).body as {points:number}).points;
-  await page.route('**/api/account/progress', route => route.fulfill({json:{points:celebrationPoints}}));
-  await page.evaluate('globalThis.__vmnOriginalRandom = Math.random');
-  await page.setViewportSize({width:320,height:850});
-  await page.emulateMedia({reducedMotion:'reduce'});
-  for (const [index, id] of ['herr-fuchsky','count-duckula','fester-fiesta','confetti'].entries()) {
-    celebrationPoints++;
-    await page.evaluate(`Math.random = () => (${index} + .5) / 4; window.dispatchEvent(new CustomEvent('vmn-mutation-succeeded', {detail:{path:'/workspaces/${workspaceIdForPlaces}/equipment'}}))`);
-    const cheer = page.locator('.progress-cheer');
-    await expect(cheer).toHaveAttribute('data-celebration',id);
-    await expect(cheer).toContainText('+1 points');
-    if (id !== 'confetti') {
-      await expect.poll(() => cheer.locator('img').evaluate((image) => 'complete' in image && image.complete && 'naturalWidth' in image && Number(image.naturalWidth) > 0)).toBe(true);
-      await expect(cheer.locator('img')).toHaveCSS('animation-name','none');
-    } else {
-      await expect(cheer.locator('img')).toHaveCount(0);
-      await expect(cheer.locator('.celebration-confetti')).toHaveCSS('display','none');
-    }
-    const cheerBox=await cheer.boundingBox();
-    expect(cheerBox?.x).toBeGreaterThanOrEqual(0);
-    expect((cheerBox?.x??0)+(cheerBox?.width??0)).toBeLessThanOrEqual(320);
-    await page.screenshot({path:`${placeShots}/celebration-${id}-320.png`,animations:'disabled'});
-  }
-  await expectAccessible(page,'Shared celebrations on a narrow phone');
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  celebrationPoints++;
-  await page.evaluate(`window.dispatchEvent(new CustomEvent('vmn-mutation-succeeded',{detail:{path:'/workspaces/${workspaceIdForPlaces}/equipment'}}))`);
-  await expect(page.locator('.celebration-confetti > span').first()).toHaveCSS('animation-name','celebration-rise');
-  await expect(page.locator('.celebration-confetti > span')).toHaveCount(24);
-  await expect(page.locator('.celebration-confetti > span').first()).toHaveCSS('opacity', /^(?:1|0\.[1-9])/);
-  await page.screenshot({path:`${placeShots}/confetti-rise-320.png`});
-  await page.emulateMedia({forcedColors:'active'});
-  await expect(page.locator('.celebration-confetti')).toHaveCSS('display','none');
-  await page.emulateMedia({forcedColors:'none'});
-  expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
-  await page.getByRole('button',{name:'Dismiss celebration'}).click();
-  await expect(page.locator('.progress-cheer')).toHaveCount(0);
+  // Drive a known award over a lifetime milestone. The backend tests exercise real scoring.
+  let celebrationPoints = 49;
+  await page.route('**/api/account/progress', route => route.fulfill({ json: { points: celebrationPoints } }));
+  const baseline = page.waitForResponse('**/api/account/progress');
+  await page.reload(); await baseline;
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  celebrationPoints = 51;
+  await page.evaluate(`window.dispatchEvent(new CustomEvent('vmn-mutation-succeeded', {detail:{path:'/workspaces/${workspaceIdForPlaces}/equipment'}}))`);
+  const cheer = page.locator('.progress-milestone');
+  await expect(cheer).toContainText('50 lifetime points!');
+  await expect(cheer.locator('img')).toHaveCSS('animation-name', 'none');
+  await expect(cheer).toHaveCSS('pointer-events', 'none');
+  await expectAccessible(page, 'Lifetime milestone on a narrow phone');
+  await expect(cheer).toHaveCount(0, { timeout: 7000 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const gammaOffRevision=((await requestForPlaces(`/api/workspaces/${workspaceIdForPlaces}`)).body as {toolsRevision:number}).toolsRevision;
   expect((await requestForPlaces(`/api/workspaces/${workspaceIdForPlaces}/tools`,{tool:'GAMIFICATION',enabled:false,expectedRevision:gammaOffRevision})).status).toBe(200);
   celebrationPoints++;
   const disabledRefresh=page.waitForResponse('**/api/account/progress');
   await page.evaluate(`window.dispatchEvent(new CustomEvent('vmn-mutation-succeeded',{detail:{path:'/workspaces/${workspaceIdForPlaces}/equipment'}}))`);
   await disabledRefresh;
-  await expect(page.locator('.progress-cheer')).toHaveCount(0);
+  await expect(page.locator('.progress-gain, .progress-milestone')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Terrace supply',exact:true})).toBeVisible();
-  await page.evaluate('Math.random = globalThis.__vmnOriginalRandom; delete globalThis.__vmnOriginalRandom');
   const offBaseline=page.waitForResponse('**/api/account/progress');
   await page.reload(); await offBaseline;
   const gammaOnRevision=((await requestForPlaces(`/api/workspaces/${workspaceIdForPlaces}`)).body as {toolsRevision:number}).toolsRevision;
   expect((await requestForPlaces(`/api/workspaces/${workspaceIdForPlaces}/tools`,{tool:'GAMIFICATION',enabled:true,expectedRevision:gammaOnRevision})).status).toBe(200);
   // The page's Workspace-list hint still says off: the canonical gate must notice remote enable.
   celebrationPoints++;
-  await page.evaluate(`globalThis.__vmnOriginalRandom=Math.random; Math.random=()=>.99; window.dispatchEvent(new CustomEvent('vmn-mutation-succeeded',{detail:{path:'/workspaces/${workspaceIdForPlaces}/equipment'}}))`);
-  await expect(page.locator('.progress-cheer')).toHaveAttribute('data-celebration','confetti');
-  await page.getByRole('button',{name:'Dismiss celebration'}).click();
-  await page.evaluate('Math.random = globalThis.__vmnOriginalRandom; delete globalThis.__vmnOriginalRandom');
+  await page.evaluate(`window.dispatchEvent(new CustomEvent('vmn-mutation-succeeded',{detail:{path:'/workspaces/${workspaceIdForPlaces}/equipment'}}))`);
+  await expect(page.locator('.progress-gain')).toHaveText('+1 point');
   await page.unroute('**/api/account/progress');
   await page.setViewportSize({width:1440,height:1000});
   await page.reload();
@@ -3345,8 +3333,7 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await page.evaluate("localStorage.setItem('vmn.runView', 'list')");
   await sections.getByRole('link', { name: 'Procedures' }).click();
   await page.getByRole('list', { name: 'Procedures' }).getByRole('link').first().click();
-  await procedure.getByRole('button', { name: 'Start Leave the flat' }).click();
-  await procedure.getByRole('button', { name: 'Start now' }).click();
+  await procedure.getByRole('button', { name: 'Start new run' }).click();
   const tapStove = stepItem('Turn off stove');
   await tapStove.getByRole('button', { name: 'Mark done: Turn off stove (asks to confirm)' }).click();
   const question = tapStove.getByRole('group', { name: 'Confirm: Turn off stove is done?' });
@@ -3388,7 +3375,7 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await otherPage.getByRole('button', { name: 'Sign in' }).click();
   await expect(otherPage.getByRole('button', { name: /^Settings/ })).toBeVisible();
   await otherPage.goto(page.url());
-  await otherPage.getByRole('article').getByRole('button', { name: 'Show all Steps as a list' }).click();
+  await showFullRunList(otherPage.getByRole('article'));
   await context.setOffline(true);
   await stepItem('Close windows').getByRole('button', { name: 'Undo: Close windows' }).click();
   await expect(stepItem('Close windows')).toContainText('Saved on this device · not sent yet');

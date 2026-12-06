@@ -119,9 +119,11 @@ export function ScheduleDialog(props: {
     reminders: false,
   });
   const toggle = (key: OptionKey) => (next: boolean) => setOpen((current) => ({ ...current, [key]: next }));
-  const { compact, stage, form: formRef, heading: stageHeading, index: stageIndex, count: stageCount, next, back, isLast, onInvalid } = usePhoneEditorFlow<'title' | 'when' | 'details'>({
+  const [editStage, setEditStage] = useState(false);
+  const { compact, guided, show, stage, form: formRef, heading: stageHeading, index: stageIndex, count: stageCount, next, back, isLast, onInvalid } = usePhoneEditorFlow<'title' | 'when' | 'details'>({
     stages: props.kind === 'REMINDER' ? REMINDER_STAGES : PROCEDURE_STAGES,
     busy,
+    alwaysGuided: true,
   });
   const fingerprint = JSON.stringify([title, description, date, time, repeat, unit, interval, weekdays, lastDay, reminders, assignee]);
   const [baseline] = useState(fingerprint);
@@ -161,7 +163,7 @@ export function ScheduleDialog(props: {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (compact && !isLast) { next(); return; }
+    if (guided && !isLast && !editStage) { next(); return; }
     setBusy(true);
     setMessage(null);
     try {
@@ -193,26 +195,33 @@ export function ScheduleDialog(props: {
   return createPortal(
     <dialog ref={ref} className="dialog schedule-dialog" data-compact={compact} aria-labelledby={headingId} onClose={props.onClose} onCancel={event => { event.preventDefault(); close(); }}>
       {/* A field in a folded group that cannot be submitted (e.g. an empty interval) must be shown, not silently block. */}
-      <form id={formId} ref={formRef} onSubmit={(event) => void submit(event)} onInvalidCapture={event => { if (compact) onInvalid(event); else setOpen({ notes: true, repeat: true, responsible: true, reminders: true }); }} className="stack">
+      <form id={formId} ref={formRef} onSubmit={(event) => void submit(event)} onInvalidCapture={onInvalid} className="stack">
         <h2 id={headingId} style={{ margin: 0 }}>
           {heading}
         </h2>
-        <p className="muted" hidden={compact && stageIndex > 0} style={{ margin: 0 }}>
+        <p className="muted" hidden={stageIndex > 0} style={{ margin: 0 }}>
           {t(props.kind === 'REMINDER' ? 'schedule.explainReminder' : 'schedule.explain')}
         </p>
         {message !== null && <p role="alert">{message}</p>}
-        {compact && <PhoneFlowHeading headingRef={stageHeading} index={stageIndex} count={stageCount} title={t(stage === 'title' ? 'schedule.phoneTitle' : stage === 'when' ? 'schedule.phoneWhen' : 'schedule.phoneDetails')} />}
+        {guided && <PhoneFlowHeading headingRef={stageHeading} index={stageIndex} count={stageCount} title={t(stage === 'title' ? 'schedule.phoneTitle' : stage === 'when' ? 'schedule.phoneWhen' : 'schedule.phoneDetails')} />}
+        {initial !== undefined && <nav className="row" aria-label={t('schedule.editSections')}>
+          {(props.kind === 'REMINDER' ? REMINDER_STAGES : PROCEDURE_STAGES).map((part) => (
+            <button type="button" key={part} aria-current={part === stage ? 'step' : undefined} disabled={busy} onClick={() => { setEditStage(true); show(part); }}>
+              {t(part === 'title' ? 'schedule.phoneTitle' : part === 'when' ? 'schedule.phoneWhen' : 'schedule.phoneDetails')}
+            </button>
+          ))}
+        </nav>}
         <fieldset className="stack plain-fieldset" disabled={busy}>
-        <section data-editor-stage="title" hidden={compact && stage !== 'title'}>
+        <section data-editor-stage="title" hidden={guided && stage !== 'title'}>
         {props.kind === 'REMINDER' && (
           <label>
             {t('schedule.reminderTitle')}
             <br />
-            <input required pattern=".*\S.*" onKeyDown={event => { if (compact && event.key === 'Enter') { event.preventDefault(); next(); } }} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('schedule.reminderTitlePlaceholder')} />
+            <input required pattern=".*\S.*" onKeyDown={event => { if (!isLast && !editStage && event.key === 'Enter') { event.preventDefault(); next(); } }} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('schedule.reminderTitlePlaceholder')} />
           </label>
         )}
         </section>
-        <section className="stack" data-editor-stage="when" hidden={compact && stage !== 'when'}>
+        <section className="stack" data-editor-stage="when" hidden={guided && stage !== 'when'}>
         <div className="row">
           <label>
             {t(repeat === 'ONCE' ? 'schedule.date' : 'schedule.firstDate')}
@@ -290,7 +299,7 @@ export function ScheduleDialog(props: {
           </fieldset>
         </Options>
         </section>
-        <section className="stack" data-editor-stage="details" hidden={compact && stage !== 'details'}>
+        <section className="stack" data-editor-stage="details" hidden={guided && stage !== 'details'}>
         {props.kind === 'REMINDER' && (
           <Options label={t('schedule.reminderDescription')} value={description.trim() === '' ? t('schedule.none') : t('schedule.notesAdded')} open={open.notes} onToggle={toggle('notes')}>
             <label>
@@ -382,9 +391,10 @@ export function ScheduleDialog(props: {
         </Options>
         </section>
         <div className="row dialog-actions" hidden={compact}>
-          <button type="submit" className="primary" disabled={busy}>
+          {stageIndex > 0 && <button type="button" onClick={() => back(close)}>{t('common.back')}</button>}
+          {isLast || editStage ? <button key="save" type="submit" className="primary" disabled={busy}>
             {t(props.initial === undefined ? (props.kind === 'REMINDER' ? 'schedule.submitReminder' : 'schedule.submit') : 'schedule.submitMove')}
-          </button>
+          </button> : <button key="next" type="button" className="primary" onClick={next}>{t('common.next')}</button>}
           <button type="button" disabled={busy} onClick={close}>
             {t('common.cancel')}
           </button>
@@ -394,7 +404,7 @@ export function ScheduleDialog(props: {
       {compact && <MobileActionBar withinDialog label={t('schedule.phoneActions')} actions={[
         { id: 'back', label: t('common.back'), icon: 'back', disabled: busy, onClick: () => back(close) },
         { id: 'cancel', label: t('common.cancel'), icon: 'close', disabled: busy, onClick: close },
-      ]} primary={isLast ? { id: 'save', label: t(props.initial === undefined ? (props.kind === 'REMINDER' ? 'schedule.submitReminder' : 'schedule.submit') : 'schedule.submitMove'), icon: 'save', type: 'submit', form: formId, disabled: busy } : { id: 'next', label: t('common.next'), icon: 'forward', disabled: busy, onClick: next }} />}
+      ]} primary={isLast || editStage ? { id: 'save', label: t(props.initial === undefined ? (props.kind === 'REMINDER' ? 'schedule.submitReminder' : 'schedule.submit') : 'schedule.submitMove'), icon: 'save', type: 'submit', form: formId, disabled: busy } : { id: 'next', label: t('common.next'), icon: 'forward', disabled: busy, onClick: next }} />}
     </dialog>, document.body
   );
 }

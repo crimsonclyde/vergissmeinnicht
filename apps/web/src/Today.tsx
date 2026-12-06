@@ -133,7 +133,7 @@ function HeroCard({ workspaceId, hero }: { workspaceId: string; hero: TodayHero 
         {counts !== null && <small>{t('home.progress', { resolved: done, total })}</small>}
         {hero.kind === 'occurrence' && hero.item.run !== null && <small>{t('home.inProgressBy', { name: hero.item.run.startedBy, ago: formatRelative(hero.item.run.startedAt) })}</small>}
       </div>
-      <Link href={paths.run(workspaceId, runId)} className="button today-hero-go" aria-label={t('home.continueNamed', { title })}>
+      <Link href={paths.resumeRun(workspaceId, runId)} className="button today-hero-go" aria-label={t('home.continueNamed', { title })}>
         {t('home.continue')} <UiIcon name="forward" />
       </Link>
     </section>
@@ -281,7 +281,8 @@ export function Today(props: {
   const view = home === null ? null : todayView(home, shown);
   const continueRuns = view?.continueRuns ?? offlineActive ?? [];
   const attention = [...groupOverdue(view?.overdue ?? []), ...(view?.today ?? []).map((item) => ({ item, older: [] as Occurrence[] }))];
-  const upcoming = home === null ? [] : nextUp(home.upcoming.filter(shown));
+  const upcomingOccurrences = home?.upcoming.filter(shown) ?? [];
+  const upcoming = cards.some(({ card }) => card.id === 'next') ? nextUp(upcomingOccurrences) : [];
   const listsToBuy = lists.filter((list) => list.kind === 'GROCERY' && list.open > 0);
   const recent = home?.progress?.recentlyCompleted ?? [];
   const continuing = (view?.continueOccurrences.length ?? 0) + continueRuns.length;
@@ -421,7 +422,7 @@ export function Today(props: {
       case 'weather':
         return null;
       case 'calendar': {
-        const dates = home === null ? [] : agenda(home.upcoming.filter(shown));
+        const dates = agenda(upcomingOccurrences, upcoming);
         if (dates.length === 0) return null;
         return (
           <TodayCard key={card.id} id={card.id} icon="calendar" title={t('today.calendar')} footer={<Link href={paths.calendar(workspaceId)} className="today-more">{t('today.calendarLink')} <UiIcon name="forward" /></Link>}>

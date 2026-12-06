@@ -1,4 +1,4 @@
-/** Temporary security disposition for GHSA-fc5q-39xc-vjpf; remove with the upstream upgrade. */
+/** Verify the pinned defense-in-depth patch until a reviewed upstream upgrade replaces it. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -8,12 +8,11 @@ import { dirname, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
-assert(Date.now() < Date.UTC(2026, 10, 24), 'picomatch audit disposition expired: review upstream fix and remove the exception');
 assert.equal(sha256(resolve(root, 'patches/picomatch@4.0.7.patch')), 'c5ddb00a6e2bad9e79b12ead440947675df81cb3c9ca7fe533bbc2a567e0baec');
 const workspace = readFileSync(resolve(root, 'pnpm-workspace.yaml'), 'utf8');
 assert.match(workspace, /picomatch@4\.0\.7: patches\/picomatch@4\.0\.7\.patch/);
 const lock = readFileSync(resolve(root, 'pnpm-lock.yaml'), 'utf8');
-// Any new version requires a fresh review instead of inheriting the exception.
+// Any new version requires a fresh review instead of inheriting the local patch.
 const versions = [...lock.matchAll(/^ {2}picomatch@([^:(]+)(?:\(|:)/gm)].map(match => match[1]);
 assert(versions.length > 0 && versions.every(version => version === '4.0.7'), 'unreviewed picomatch version');
 const resolutions = [...lock.slice(lock.lastIndexOf('\nsnapshots:\n')).matchAll(/^ {6}picomatch: ([^\n]+)$/gm)].map(match => match[1]);
@@ -39,4 +38,4 @@ for (const path of paths) {
     assert(!pm.isMatch('src/file.js', 'src/**/*.ts'));
   `, path], { timeout: 2000, stdio: 'pipe' });
 }
-console.log('Verified pinned picomatch mitigation, bounded hostile-pattern probes and normal glob matching; exception expires 2026-11-24.');
+console.log('Verified pinned picomatch mitigation, bounded hostile-pattern probes and normal glob matching.');

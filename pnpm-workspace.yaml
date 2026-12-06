@@ -31,12 +31,10 @@ overrides:
   # Static-file glob enumeration retains its reviewed API; fixes both glob and minimatch advisories.
   '@fastify/static>glob': 14.0.3
 
-  # CVE-2026-118764: v11 bounds hostile glob expansion; reviewed API-compatible lint callers.
-  'minimatch@10': 11.0.1
+  # November 2026 advisory fixes. Keep build-tool overrides in the existing major lines.
+  'cross-spawn@7': 7.1.1
+  'minimatch@10': 11.0.7
+  'minimatch@11': 11.0.7
+  'dompurify@3': 3.5.0
 patchedDependencies:
   picomatch@4.0.7: patches/picomatch@4.0.7.patch
-# Temporary, locally mitigated exact advisory; CI verifies patch bytes/behavior and expiry first.
-# Remove with a reviewed upstream upgrade; all other high/critical advisories still fail.
-audit:
-  ignore:
-    - GHSA-fc5q-39xc-vjpf

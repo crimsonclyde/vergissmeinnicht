@@ -18,5 +18,6 @@ export const CELEBRATION_STYLES = [
 ] as const satisfies readonly CelebrationStyle[];
 
 export function chooseCelebration(): CelebrationStyle {
-  return CELEBRATION_STYLES[Math.floor(Math.random() * CELEBRATION_STYLES.length)] ?? CELEBRATION_STYLES[0];
+  const companions = CELEBRATION_STYLES.filter(style => 'name' in style);
+  return companions[Math.floor(Math.random() * companions.length)] ?? CELEBRATION_STYLES[0];
 }

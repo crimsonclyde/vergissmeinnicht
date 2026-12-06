@@ -306,7 +306,7 @@ export function Procedures(props: {
             </Link>
           </p>
           <div className="row procedure-actions">
-            <StartControl workspaceId={workspaceId} procedure={shown} canStart={canStartRun} canSchedule={canSchedule} onOpenRun={onOpenRun} onScheduled={refresh} />
+            <StartControl workspaceId={workspaceId} key={shown.id} procedure={shown} active={procedures?.find(card => card.id === shown.id)?.active} explain canStart={canStartRun} canSchedule={canSchedule} onOpenRun={onOpenRun} onScheduled={refresh} />
             {canEdit && (
               <Link href={paths.editProcedure(workspaceId, shown.id)} className="button">
                 <UiIcon name="edit" /> {t('procedure.edit')}
@@ -448,7 +448,7 @@ export function Procedures(props: {
                       <CardFacts card={procedure} />
                     </div>
                     <div className="item-actions">
-                      <StartControl workspaceId={workspaceId} procedure={procedure} canStart={canStartRun} canSchedule={canSchedule} onOpenRun={onOpenRun} onScheduled={refresh} />
+                      <StartControl workspaceId={workspaceId} procedure={procedure} active={procedure.active} canStart={canStartRun} canSchedule={canSchedule} onOpenRun={onOpenRun} onScheduled={refresh} />
                       <MoreMenu label={t('procedure.moreFor', { title: procedure.title })} items={moreItems(procedure, false)} />
                     </div>
                   </div>

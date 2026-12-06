@@ -281,6 +281,7 @@ export const paths = {
   scheduleHistory: (workspaceId: string, scheduleId: string) => `/w/${workspaceId}/schedules/${scheduleId}/history`,
   history: (workspaceId: string) => `/w/${workspaceId}/history`,
   run: (workspaceId: string, runId: string) => `/w/${workspaceId}/runs/${runId}`,
+  resumeRun: (workspaceId: string, runId: string) => `/w/${workspaceId}/runs/${runId}#continue`,
   runSection: (workspaceId: string, runId: string, sectionId: string) => `/w/${workspaceId}/runs/${runId}/sections/${sectionId}`,
   procedures: (workspaceId: string) => `/w/${workspaceId}/procedures`,
   newProcedure: (workspaceId: string) => `/w/${workspaceId}/procedures/new`,

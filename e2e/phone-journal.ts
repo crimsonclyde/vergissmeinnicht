@@ -63,14 +63,13 @@ export async function checkPhoneJournal(page: Page, testInfo: TestInfo, workspac
   const path = `/api/workspaces/${workspaceId}/journal`;
   await page.route('**'+path, route => route.request().method()==='POST' ? route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'journal_conflict'})}) : route.continue());
   await save.click(); await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.locator('.progress-cheer')).toHaveCount(0);
+  await expect(page.locator('.progress-gain')).toHaveCount(0);
   await back.click(); await expect(editor).toContainText('Written on a phone.'); await next.click();
   await page.unroute('**'+path);
   await save.click(); await expect(page.getByRole('status').filter({hasText:'Entry saved.'})).toBeVisible();
-  const cheer = page.locator('.progress-cheer'); await expect(cheer).toBeVisible();
+  const cheer = page.locator('.progress-gain'); await expect(cheer).toBeVisible();
   const cheerBox = await cheer.boundingBox(); box = await bar.boundingBox();
   expect((cheerBox?.y??0)+(cheerBox?.height??0)).toBeLessThanOrEqual(box?.y??0);
-  await page.getByRole('button',{name:'Dismiss celebration',exact:true}).click();
   await expect(cheer).toHaveCount(0);
   // A saved entry reopens as a page to read; editing is one tap away.
   await page.reload(); await expect(prose).toContainText('Written on a phone.'); await expect(editor).toHaveCount(0);
