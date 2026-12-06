@@ -1039,7 +1039,7 @@ test('Remaining tools share phone authoring controls and preserve simple list en
   await expect(task).toBeVisible();
   await expect(page.getByText('To-do · 0 of 1 done')).toBeVisible();
   // The completed-item click scrolls the heading behind the sticky Settings header on phones.
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
   await expectAccessible(page, 'To-do list');
   await page.getByRole('button', { name: 'More for the list Weekend prep' }).click();
   await page.getByRole('button', { name: 'List appearance', exact: true }).click();
