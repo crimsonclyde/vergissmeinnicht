@@ -3191,10 +3191,15 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   // Drive a known award over a lifetime milestone. The backend tests exercise real scoring.
   let celebrationPoints = 49;
   await page.route('**/api/account/progress', route => route.fulfill({ json: { points: celebrationPoints } }));
-  const baseline = page.waitForResponse('**/api/account/progress');
-  await page.reload(); await baseline;
+  await page.bringToFront();
   await page.setViewportSize({ width: 320, height: 850 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  const progressSettings = page.getByRole('button', { name: /^Settings/ });
+  const displayedPoints = page.locator('.menu-points .personal-points');
+  await progressSettings.click();
+  await expect(displayedPoints).toHaveText('49 points');
+  await progressSettings.press('Escape');
   celebrationPoints = 51;
   await page.evaluate(`window.dispatchEvent(new CustomEvent('vmn-mutation-succeeded', {detail:{path:'/workspaces/${workspaceIdForPlaces}/equipment'}}))`);
   const cheer = page.locator('.progress-milestone');
@@ -3204,12 +3209,15 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await expectAccessible(page, 'Lifetime milestone on a narrow phone');
   await expect(cheer).toHaveCount(0, { timeout: 7000 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await progressSettings.click();
+  await expect(displayedPoints).toHaveText('51 points');
   const gammaOffRevision=((await requestForPlaces(`/api/workspaces/${workspaceIdForPlaces}`)).body as {toolsRevision:number}).toolsRevision;
   expect((await requestForPlaces(`/api/workspaces/${workspaceIdForPlaces}/tools`,{tool:'GAMIFICATION',enabled:false,expectedRevision:gammaOffRevision})).status).toBe(200);
   celebrationPoints++;
   const disabledRefresh=page.waitForResponse('**/api/account/progress');
   await page.evaluate(`window.dispatchEvent(new CustomEvent('vmn-mutation-succeeded',{detail:{path:'/workspaces/${workspaceIdForPlaces}/equipment'}}))`);
   await disabledRefresh;
+  await expect(displayedPoints).toHaveCount(0);
   await expect(page.locator('.progress-gain, .progress-milestone')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Terrace supply',exact:true})).toBeVisible();
   const offBaseline=page.waitForResponse('**/api/account/progress');
