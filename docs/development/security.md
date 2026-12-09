@@ -2671,3 +2671,69 @@ Required checks (mock provider only in automated tests):
 
 Live OpenAI billing/key permission, actual Italian/oven answer quality, physical iPad/iOS keyboard
 and a real screen reader remain manual deployment checks. No live provider success is claimed.
+
+
+## Security check: TV dashboard and native launcher (2026-12-09)
+
+**Threat surface:** New sideloaded Android WebView client with a configured server
+origin, cookie-authenticated dashboard reads, local app pins and explicit app launching.
+Shared-screen privacy and local device access are relevant. The existing server remains
+authoritative; router/Tailscale connectivity does not replace authentication.
+
+**Controls added:** HTTPS origin validation rejects credentials, paths, query strings,
+fragments, invalid ports and non-HTTPS schemes. Exact scheme/host/effective-port matching
+is used for navigation and intercepted requests. Only same-origin `/api/` traffic reaches
+the server; APK-owned TV HTML/assets are served locally with a self-only CSP and no-store.
+Other resources/origins are refused. No JavaScript bridge, intent-URL handling, remote
+widget code, external window, file/content access, mixed content, third-party cookie,
+WebView debugging, device location or media permission is enabled. TLS errors use the
+platform fail-closed behavior; no override exists. Backup/device-transfer exclusion is
+explicit. The public fictional demo serves bundled assets and performs no API reads.
+
+**Secrets/data involved:** Existing Secure/HttpOnly session cookies remain in the
+platform WebView's app-private store. The app does not extract cookies, store passwords,
+create a token type or keep Workspace snapshots offline. Normal Sign out calls the
+existing CSRF-protected endpoint. Native Forget removes local cookies/WebStorage only;
+it is not a claim of server-side session revocation. Origin changes clear local cookies
+and WebStorage. App pins contain package identifiers only. Local app launches require
+native user interaction and use installed launcher activities, never web-supplied intents.
+
+**Authorization review:** Shared SignIn includes existing TOTP. Workspace selection is
+explicit. Each refresh reads current Workspace/tool gates before the existing home,
+Moon and explicitly requested weather endpoints. The server rechecks membership and
+capabilities on each request. Failed reads clear the displayed snapshot; 401 returns to
+sign-in. Refresh runs each minute and on foreground visibility. Moon-disabled records
+are not queried/displayed after refresh. No task mutation or new server capability is
+added. Native shortcut actions are deliberately outside the web trust boundary.
+
+**Negative tests:** Android origin unit tests reject cleartext, credentials, malformed
+origins, misleading subdomains, differing ports and file/intent schemes. Headless checks
+against the exact bundled asset directory verify zero demo API calls, no missing assets,
+escaped hostile task titles, zero task writes, weather-off, Moon gate changes and cleared
+records after revoked Workspace access. Shared server policies were reused, not replaced.
+No device/emulator instrumentation test or real account/router sign-in is claimed.
+
+**Logging review:** No credential/header/cookie/content logging was added. Native error
+messages are generic. Browser fixtures and screenshots contain only fictional content.
+**Dependencies:** Pinned/checksummed Gradle wrapper, pinned AGP/Kotlin, locked resolved
+Android dependencies. Kotlin stdlib is the added runtime library; JUnit is test-only.
+No new web dependency or permission library. Android lint/build and two JVM security tests
+pass; this development build is not a complete Android vulnerability or store review.
+**Open risks:** Physical Fire OS navigation, TLS/router connectivity, installed app
+launches, audio continuation, sleep and Home selection need device validation. The
+artifact is debug-signed; production signing/publication is separate. A person controlling
+this shared TV can use its signed-in account; choose an appropriate Workspace/account.
+**Reviewed:** 2026-12-09. Security surface changed: YES (native client only).
+
+
+### TV test APK workflow (51.1, 2026-12-09)
+
+The dedicated push/manual workflow runs with `contents: read`, does not retain checkout
+credentials or use repository secrets, and uploads only the debug APK/checksum/setup
+notes (14 days) and bounded named check-report/fictional-screenshot directories (7 days).
+All actions are pinned to upstream release commit SHAs; the Gradle wrapper verifies its
+distribution checksum and Android dependencies remain locked. No production key, server
+credential, release publication or deployment is introduced. Hosted debug signing is
+ephemeral per run, so reinstall may be required across artifacts. The test job checks
+APK signing/integrity before upload. This does not claim release signing or a full
+Android vulnerability review. Source/push/hosted-run verification is recorded in 51.1.

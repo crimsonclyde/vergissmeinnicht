@@ -61,6 +61,14 @@ function formatLocale(): string {
   return preferred.find((tag) => tag.split('-')[0] === locale) ?? locale;
 }
 
+/** Large-screen instruments may show the selected Workspace's civil time. */
+export function formatTvTime(value: Date, timeZone?: string): string {
+  return new Intl.DateTimeFormat(formatLocale(), { hour: '2-digit', minute: '2-digit', timeZone }).format(value);
+}
+export function formatTvDate(value: Date, timeZone?: string): string {
+  return new Intl.DateTimeFormat(formatLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(value);
+}
+
 const toDate = (value: string | Date) => (typeof value === 'string' ? new Date(value) : value);
 
 /** Date and time, e.g. "Sep 27, 2026, 5:40 PM". The only place components get formatted dates from. */

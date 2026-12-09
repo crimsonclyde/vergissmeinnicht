@@ -9845,3 +9845,61 @@ health response, checked the served asset against the latest build, and opened t
 
 **Remaining:** owner walkthrough, full browser regression, and pairing against a real Telegram
 bot. The local demo uses its existing isolated accounts. No release or deployment.
+
+
+## 51 — VMN TV / Open horizon dashboard and launcher (owner request 2026-12-09)
+
+**Status: DONE — initial development client; physical-device validation remains.**
+Owner selected Fire OS 8.1.4.4, the existing repository under `clients/androidtv`, a
+picturesque extensible dashboard, fireplace, weather/Moon/what-to-do, pinned app launching
+and YouTube Music. Server origin is `https://vmn.alai-aldebaran.ts.net`, reached through
+the Italy router's existing Tailscale connection.
+
+**Implemented:** Kotlin/native WebView TV APK with setup, normal VMN sign-in/TOTP and
+explicit Workspace selection. Bundled TV HTML/assets call the existing authorized APIs
+at that origin, so this client requires no server upgrade. Separate `/tv.html` build entry
+also supports browser review. Existing Places art, local Moon calculations, clock/weather
+timezone and provider/unit rules, read-only top-three Occurrences, minute/foreground
+refresh and failure clearing. Explicit weather load, scenery cycling, remote spatial
+focus, manual/opt-in five-minute silent illustrated fireplace with any-key exit and
+reduced-motion behavior. Native app strip/menu supports up to 12 user-selected pins with
+icons, movie-app launching and a YouTube Music/YouTube fallback shortcut. HOME category
+registration permits selection only where firmware supports it; no Amazon Home bypass.
+Bundled offline demo uses fictional tasks/weather and makes no API requests.
+
+**Checks:** production web build, web typecheck, changed-file ESLint and diff checks;
+three focused Vitest files (11 tests); headless Chromium interactions/layouts against the
+exact embedded assets (1920×1080, 1280×720, 960×540 and 320px), focus, scenery,
+fireplace/idle/reduced motion, demo isolation, escaped content, weather-off, Moon-disabled
+and revoked-access negatives. Android debug build, lint and two JVM origin-security tests
+passed. Nonfatal Android lint warnings cover the TV banner/orientation and native string
+localization; existing web large-chunk warnings remain. Official Gradle distribution
+checksum pinned, Android dependencies locked, build/install/extension documentation added.
+Screenshots are fictional local checks under ignored `.var/tv-checks`.
+
+**Security surface changed: YES**, native presentation/storage/app-launch boundary;
+reviewed in security.md's TV section. No JavaScript bridge, token type, CORS relaxation,
+server route, Workspace permission, geolocation, provider, media control or external
+processing was added. No live credentials were used.
+
+**Remaining/limits:** physical Fire TV remote/sign-in/router/app launches/YouTube audio,
+sleep and default Home support; device pairing, persistent scene/layout preferences,
+in-dashboard music controls, additional panel modules and production signing/release.
+YouTube shortcut launches the installed app; it does not promise autoplay or playback
+control. Native shortcuts appear only in the APK, not in the browser visual preview.
+No release, push or live deployment. Owner release count stays 81; next remains 82.
+
+
+### 51.1 — GitHub Actions test APK (owner request 2026-12-09)
+
+**Implemented:** Dedicated `androidtv.yml` push/manual workflow validates the web TV
+client and embedded asset graph, then builds/lints/tests Android, checks APK signature
+and ZIP integrity, writes a SHA-256 checksum and uploads a 14-day test artifact. Check
+reports/screenshots have seven-day retention. Read-only token, immutable action pins,
+no checkout credentials, live credentials, production signing/release or deployment.
+Fresh runner debug keys mean APK updates can require uninstall/reinstall; documented.
+Existing server/image CI remains independent. New action release pins were resolved
+through their upstream GitHub repositories. Source/client changes are prepared for a
+feature branch and draft PR; the first hosted run is the final verification gate.
+**Security surface changed:** CI artifact supply chain only; existing native controls
+remain. Local workflow/static checks and the hosted outcome are recorded below.
