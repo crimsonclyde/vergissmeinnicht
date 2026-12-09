@@ -9903,3 +9903,24 @@ through their upstream GitHub repositories. Source/client changes are prepared f
 feature branch and draft PR; the first hosted run is the final verification gate.
 **Security surface changed:** CI artifact supply chain only; existing native controls
 remain. Local workflow/static checks and the hosted outcome are recorded below.
+
+
+**51.1 Hosted verification:** Pushed `feat/androidtv-dashboard` and opened draft PR
+[#146](https://github.com/crimsonclyde/vergissmeinnicht/pull/146). Local full-repository
+lint, YAML parsing/read-only-token checks, action release-commit verification and diff
+checks passed. GitHub **Android TV test APK** run
+[48427406504](https://github.com/crimsonclyde/vergissmeinnicht/actions/runs/48427406504)
+passed for source `1fa2d2c2c34770bcad954604b2f81ed414cd6625`, including browser checks,
+Android build/lint/unit tests, signature/integrity checks and upload. Test artifact
+`vmn-tv-test-2-1` (id 16344044844, expires 2026-12-23) contains the APK/checksum/setup notes;
+check artifact `vmn-tv-checks-2-1` (id 16346372145) expires 2026-12-16. The download is flat.
+Generated Android files are excluded from repository lint. Earlier runs were superseded
+by this final source commit. This verification follow-up changes documentation only.
+
+The separate production-container CI scan remains a merge blocker: both architecture
+jobs failed the Trivy high-severity gate. The amd64 log reports ten HIGH Debian-package
+findings, including util-linux CVE-2026-53613 (fixed package 2.38.1-5+deb12u4) and glibc
+CVE-2026-136270 (fixed package 2.36-9+deb12u15). This task changes no Dockerfile/base image
+or production runtime packages; the APK workflow itself is green. Keep the PR draft
+pending the normal production security follow-up and physical TV checks. No merge,
+release or live deployment was performed. Owner release count remains 81, next 82.
