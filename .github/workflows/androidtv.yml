@@ -12,6 +12,7 @@ on:
       - 'patches/**'
       - 'tsconfig*.json'
       - 'vitest.config.ts'
+      - 'eslint.config.js'
       - '.nvmrc'
       - '.github/workflows/androidtv.yml'
   workflow_dispatch:
@@ -73,14 +74,17 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app-debug.apk
           unzip -t app-debug.apk
           sha256sum app-debug.apk > app-debug.apk.sha256
+      - name: Prepare download folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/vmn-tv-apk"
+          cp clients/androidtv/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/vmn-tv-apk/"
+          cp clients/androidtv/app/build/outputs/apk/debug/app-debug.apk.sha256 "$RUNNER_TEMP/vmn-tv-apk/"
+          cp clients/androidtv/README.md "$RUNNER_TEMP/vmn-tv-apk/"
       - name: Upload sideloadable test APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vmn-tv-test-${{ github.run_number }}-${{ github.run_attempt }}
-          path: |
-            clients/androidtv/app/build/outputs/apk/debug/app-debug.apk
-            clients/androidtv/app/build/outputs/apk/debug/app-debug.apk.sha256
-            clients/androidtv/README.md
+          path: ${{ runner.temp }}/vmn-tv-apk/
           if-no-files-found: error
           retention-days: 14
       - name: Upload check reports

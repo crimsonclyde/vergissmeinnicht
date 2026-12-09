@@ -25,7 +25,7 @@ const restrict = (patterns, message) => ({
 });
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'playwright-report/**', 'test-results/**', '.var/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', 'playwright-report/**', 'test-results/**', '.var/**', 'clients/androidtv/**/build/**', 'clients/androidtv/.gradle/**', 'clients/androidtv/.kotlin/**', 'clients/androidtv/app/src/main/assets/**'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
