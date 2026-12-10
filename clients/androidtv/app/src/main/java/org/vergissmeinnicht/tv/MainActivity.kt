@@ -32,6 +32,11 @@ class MainActivity : Activity() {
         if (origin != null) open(origin, false) else setup()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     private fun destroyWeb() { web?.let { it.stopLoading(); it.destroy() }; web = null }
 
     private fun setup() {
@@ -112,7 +117,8 @@ class MainActivity : Activity() {
     private fun refused() = WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
     private fun menu() {
-        val items = arrayOf("Back to dashboard", "Launch or pin a TV app", getString(R.string.home_settings),
+        val close = if (web == null) getString(android.R.string.cancel) else "Back to dashboard"
+        val items = arrayOf(close, "Launch or pin a TV app", getString(R.string.home_settings),
             "Connection settings", "Forget this device's login", "About VMN")
         AlertDialog.Builder(this).setTitle("VMN TV").setItems(items) { _, item ->
             when (item) {
@@ -190,7 +196,10 @@ class MainActivity : Activity() {
     @Deprecated("Platform back callback for Fire OS 8")
     override fun onBackPressed() {
         val view = web
-        if (view == null) { super.onBackPressed(); return }
+        if (view == null) {
+            if (intent.hasCategory(Intent.CATEGORY_HOME)) menu() else super.onBackPressed()
+            return
+        }
         // Let the dashboard close ambient mode first, and offer native navigation on a normal Back.
         view.evaluateJavascript("document.querySelector('.tv-fireplace') !== null") { ambient ->
             if (ambient == "true") view.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))", null) else menu()

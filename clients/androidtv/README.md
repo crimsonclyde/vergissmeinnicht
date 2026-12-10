@@ -52,6 +52,8 @@ Accessibility. Amazon Home stays registered with the system. When its Home scree
 appears, the service opens VMN. The service receives Amazon Home window identifiers
 only and has no screen-content or remote-key access. **Turn off Fire TV Home redirect**
 disables the service from the same menu.
+When opened as Home, Back at the connection screen opens the VMN menu and keeps the
+setup screen available.
 
 Some Fire OS builds hide the Accessibility service picker. After opting in inside VMN,
 check the enabled components with `adb shell settings get secure enabled_accessibility_services`.

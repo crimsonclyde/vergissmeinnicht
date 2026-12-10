@@ -9949,3 +9949,9 @@ preference. See the [TV security checks](security.md#tv-home-visual-pins-and-wor
 The system Home picker and real-account sign-in/reopen still need manual device checks.
 Hosted and local debug signing keys differ, so the existing installation and its data
 were preserved alongside the preview. Owner release count stays 81; next remains 82.
+
+**Home/Back follow-up (2026-12-10):** The redirect marks the launch as Home. In that
+mode Back at the connection screen opens VMN's menu; a second Back returns to setup.
+Android build, lint, JVM tests and APK signature verification passed. On the Fire TV,
+Home from TV Launcher opened VMN Preview, and screenshots verified both Back steps.
+VMN Preview's redirect was left active in place of TV Launcher's override.

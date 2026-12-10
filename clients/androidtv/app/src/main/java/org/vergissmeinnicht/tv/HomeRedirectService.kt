@@ -27,9 +27,11 @@ class HomeRedirectService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         if (lastRedirect?.let { now - it < 750 } == true) return
         lastRedirect = now
-        startActivity(Intent(this, MainActivity::class.java).addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-        ))
+        val home = Intent(this, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        startActivity(home)
     }
 
     override fun onInterrupt() = Unit
