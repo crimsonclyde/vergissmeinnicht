@@ -9980,3 +9980,14 @@ browser approval. [TV sign-in security](security.md#tv-sign-in-by-code-513-2026-
 records origin, session, MFA, expiration, logging and rate-limit checks. Code sign-in
 requires updating the VMN server; there is no migration or production deployment in
 this change. Owner release count stays 81; next remains 82.
+
+
+### Release plan — v0.19.0 · Open horizon (owner milestone 82, 2026-12-10)
+
+Prepare the TV dashboard and server pairing changes through draft PR #146, including
+the Debian runtime fixes for CVE-2026-136270 and CVE-2026-53613. Verify the patched
+image, native build and scan gates, and main CI before tagging. The release workflow
+builds, scans and signs both native images, then checks the exact published index
+against populated 0.18.0, 0.17.3, 0.17.2 and 0.10.1-beta.0 predecessors. The Unraid
+template points at `0.19.0`. No database migration. See [release notes](../releases/0.19.0.md).
+The owner count advances to 82 after publication. Live deployment is separate.

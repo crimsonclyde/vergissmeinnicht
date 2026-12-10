@@ -175,9 +175,9 @@ jobs:
           test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$REF")" = "$VERSION"
           test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$REF")" = "$GITHUB_SHA"
           deploy/smoke-test.sh "$REF"
-          # The last three published releases (newest first: 0.17.3, 0.17.2, 0.17.1) and one long jump
+          # The last three published releases (newest first: 0.18.0, 0.17.3, 0.17.2) and one long jump
           # from 0.10.1-beta.0. Add the new predecessor at the top and drop the oldest of the three.
+          deploy/upgrade-check.sh "$REF" ghcr.io/crimsonclyde/vergissmeinnicht@sha256:5278de8ba0b65b5b5b0b95ea05132d4732f3df7b7efd02fa9e6552c8b6fc471d
           deploy/upgrade-check.sh "$REF" ghcr.io/crimsonclyde/vergissmeinnicht@sha256:6906f91de07f2edf2f479fd17be6c297e2dd0241072b9be1bc108937de8a5436
           deploy/upgrade-check.sh "$REF" ghcr.io/crimsonclyde/vergissmeinnicht@sha256:7ad991d161ced61c22ba5790e74d6bfa789875a8165123d17b0a13dd99792e5d
-          deploy/upgrade-check.sh "$REF" ghcr.io/crimsonclyde/vergissmeinnicht@sha256:d3a73484a922e6d809bd57877562dc804a13dded5866be62ed74248059e15e5e
           deploy/upgrade-check.sh "$REF" ghcr.io/crimsonclyde/vergissmeinnicht@sha256:1b7b677df1d5cab8cb754d8aabfdf900874d535ca78caf6b74761e4888770976

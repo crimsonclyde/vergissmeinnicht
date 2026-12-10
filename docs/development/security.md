@@ -2794,3 +2794,14 @@ single-process deployment needs no database migration or new configuration.
 - [x] Verify in separate browser contexts that approving a displayed code signs in the
   TV and reload restores its last Workspace. Check the packaged TV UI keeps password
   sign-in available on older servers and hides sign-in if the server is unreachable.
+
+
+### Debian image maintenance (0.19.0, 2026-12-10)
+
+The image scan identified glibc **CVE-2026-136270** and util-linux **CVE-2026-53613**
+in ten installed Debian binary packages. The runtime build upgrades those installed
+packages from Debian's signed Bookworm security repositories and verifies package
+versions against the fixed floors (`2.36-9+deb12u15` and `2.38.1-5+deb12u4`, with the
+`1:` epoch for `bsdutils`).
+The HIGH/CRITICAL scan gate continues to run on both native architectures.
+[DLA-4975-1](https://security-tracker.debian.org/tracker/DLA-4975-1) · [DLA-4976-1](https://security-tracker.debian.org/tracker/DLA-4976-1)
