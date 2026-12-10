@@ -7,6 +7,7 @@ const R = '8a1c2b9a-6d4e-4f8a-9b7c-1a2b3c4d5e60';
 describe('parseRoute', () => {
   it('maps every page', () => {
     expect(parseRoute('/')).toEqual({ page: 'home' });
+    expect(parseRoute(paths.tvPairing())).toEqual({ page: 'tv-pairing' });
     expect(parseRoute('/account/')).toEqual({ page: 'account', section: 'profile' });
     expect(parseRoute('/account/notifications')).toEqual({ page: 'account', section: 'notifications' });
     expect(parseRoute('/admin')).toEqual({ page: 'admin', section: 'workspaces' });

@@ -9955,3 +9955,28 @@ mode Back at the connection screen opens VMN's menu; a second Back returns to se
 Android build, lint, JVM tests and APK signature verification passed. On the Fire TV,
 Home from TV Launcher opened VMN Preview, and screenshots verified both Back steps.
 VMN Preview's redirect was left active in place of TV Launcher's override.
+
+
+### 51.3 — Direct TV launch, session restoration and phone pairing (2026-12-10)
+
+**Implemented:** TV opens the configured VMN server directly and persists the normal
+WebView session. Connection failures offer retry while preserving the session. VMN
+restores the account's last Workspace on restart while authorization is valid. The
+owner approved first-time or expired sign-in using a short TV code from a signed-in
+phone or laptop. Pairing is optional and available when the server supports it; older
+servers still open the password form. The browser approval page is `/tv-pairing`.
+
+**Checks:** production web build and packaged TV scenario suites covered offline
+connection handling, password/code sign-in, session and Workspace restoration, and
+account/membership isolation. Auth, TOTP, route-security, pairing and browser route
+checks passed. An isolated server with two browser contexts verified the actual
+approval page, fresh TV cookie and reload into the last Workspace. Android build,
+unit tests, lint and APK signature verification passed. The direct-launch preview
+opened the live sign-in screen on the physical Fire TV; the live account remains
+owner-operated.
+
+**Security surface changed:** yes, bounded short-lived pairing proofs and authenticated
+browser approval. [TV sign-in security](security.md#tv-sign-in-by-code-513-2026-12-10)
+records origin, session, MFA, expiration, logging and rate-limit checks. Code sign-in
+requires updating the VMN server; there is no migration or production deployment in
+this change. Owner release count stays 81; next remains 82.

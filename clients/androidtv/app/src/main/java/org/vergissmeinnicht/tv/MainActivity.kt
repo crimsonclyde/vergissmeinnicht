@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityManager
 import android.webkit.*
 import android.widget.*
 import java.io.ByteArrayInputStream
+import java.util.concurrent.Executors
 
 /** Local TV controls live outside the WebView and its network content. */
 class MainActivity : Activity() {
@@ -28,8 +29,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(false)
-        val origin = preferences.getString("origin", null)?.let { serverOrigin(it) }
-        if (origin != null) open(origin, false) else setup()
+        open(configuredOrigin(), false)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -39,29 +39,46 @@ class MainActivity : Activity() {
 
     private fun destroyWeb() { web?.let { it.stopLoading(); it.destroy() }; web = null }
 
+    private fun configuredOrigin(): String = preferences.getString("origin", null)
+        ?.let(::serverOrigin)?.takeUnless { it == demoOrigin } ?: DEFAULT_ORIGIN
+
+    // CookieManager owns the session. Flush its store without extracting cookies or blocking UI.
+    private fun persistCookies() = cookieWriter.execute { CookieManager.getInstance().flush() }
+
     private fun setup() {
         destroyWeb()
         appShortcuts.detachStrip()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(70, 32, 70, 32); setBackgroundColor(Color.rgb(20, 42, 45)) }
         layout.addView(TextView(this).apply { text = "VMN · Open horizon"; textSize = 30f; setTextColor(Color.WHITE) })
-        layout.addView(TextView(this).apply { text = "Your picturesque day, on the big screen.\nConnect through your router, then sign in to VMN. Menu opens TV apps and connection settings."; textSize = 17f; setTextColor(Color.WHITE) })
-        val address = EditText(this).apply { setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI; setText(preferences.getString("origin", "https://vmn.alai-aldebaran.ts.net")); contentDescription = "VMN HTTPS server address" }
+        layout.addView(TextView(this).apply { text = "Connection settings"; textSize = 17f; setTextColor(Color.WHITE) })
+        val address = EditText(this).apply { setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI; setText(configuredOrigin()); contentDescription = "VMN HTTPS server address" }
         layout.addView(address)
         fun button(label: String, action: () -> Unit) { layout.addView(Button(this).apply { text = label; setOnClickListener { action() } }) }
         button("Connect to VMN") {
             val origin = serverOrigin(address.text.toString())
             if (origin == null || origin == demoOrigin) { address.error = "Enter an HTTPS origin, without a path or credentials"; return@button }
-            val previous = preferences.getString("origin", null)
-            if (previous != null && previous != origin) {
-                CookieManager.getInstance().removeAllCookies { preferences.edit().putString("origin", origin).apply(); open(origin, false) }
-                WebStorage.getInstance().deleteAllData()
-            } else { preferences.edit().putString("origin", origin).apply(); open(origin, false) }
+            if (configuredOrigin() != origin) clearLocalLogin { saveOriginAndOpen(origin) }
+            else saveOriginAndOpen(origin)
         }
         button("Preview offline demo") { open(demoOrigin, true) }
         button("Launch a TV app", appShortcuts::showPicker)
         button(getString(R.string.home_settings), ::homeSettings)
         setContentView(ScrollView(this).apply { addView(layout) })
+    }
+
+    private fun saveOriginAndOpen(origin: String) {
+        preferences.edit().putString("origin", origin).apply()
+        open(origin, false)
+    }
+
+    private fun clearLocalLogin(onCleared: () -> Unit) {
+        destroyWeb()
+        WebStorage.getInstance().deleteAllData()
+        CookieManager.getInstance().removeAllCookies {
+            persistCookies()
+            if (!isFinishing && !isDestroyed) onCleared()
+        }
     }
 
     @Suppress("SetJavaScriptEnabled")
@@ -94,7 +111,11 @@ class MainActivity : Activity() {
                 val path = request.url.path?.removePrefix("/") ?: return refused()
                 // The signed APK supplies the dashboard shell at the configured origin. Only API
                 // requests reach VMN, so existing servers need no new page or CORS/auth changes.
-                if (!demo && path.startsWith("api/")) return null
+                if (!demo && path.startsWith("api/")) {
+                    // This request follows a successful session check, password sign-in or TOTP.
+                    if (path == "api/workspaces" && request.method == "GET") persistCookies()
+                    return null
+                }
                 if (request.method != "GET" || path.contains("..") || path.contains('\\')) return refused()
                 if (path != "tv.html" && path != "icon.svg" && !path.startsWith("assets/") && path != "third-party-notices.txt" && path != "LICENSE.txt") return refused()
                 return try {
@@ -125,11 +146,7 @@ class MainActivity : Activity() {
                 1 -> appShortcuts.showPicker()
                 2 -> homeSettings()
                 3 -> setup()
-                4 -> {
-                    destroyWeb()
-                    CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush(); setup() }
-                    WebStorage.getInstance().deleteAllData()
-                }
+                4 -> clearLocalLogin { open(configuredOrigin(), false) }
                 5 -> AlertDialog.Builder(this).setTitle("VMN · Open horizon")
                     .setMessage("AGPL-3.0-only\nSource: github.com/crimsonclyde/vergissmeinnicht\nMusic and movie playback belongs to the installed apps. Default Home support depends on your TV firmware.")
                     .setPositiveButton("Close", null).show()
@@ -205,7 +222,12 @@ class MainActivity : Activity() {
             if (ambient == "true") view.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))", null) else menu()
         }
     }
-    override fun onPause() { web?.onPause(); super.onPause() }
+    override fun onPause() { web?.let { it.onPause(); persistCookies() }; super.onPause() }
     override fun onResume() { super.onResume(); web?.onResume() }
     override fun onDestroy() { destroyWeb(); super.onDestroy() }
+
+    private companion object {
+        const val DEFAULT_ORIGIN = "https://vmn.alai-aldebaran.ts.net"
+        val cookieWriter = Executors.newSingleThreadExecutor()
+    }
 }

@@ -2761,3 +2761,36 @@ authorization and session expiry apply to each request.
   packages, Settings, missing identifiers and similar class names (Android JVM test).
 - [x] Restore only the current account's last Workspace, respect a changed selection,
   and issue no detail requests for a removed Workspace (bundled dashboard browser check).
+
+
+### TV sign-in by code (51.3, 2026-12-10)
+
+The TV uses the previously configured HTTPS origin (the APK's existing VMN default on
+first launch) and lets WebView persist the normal session cookie after authenticated
+Workspace listing and when backgrounded. The app does not extract cookies, store a
+password, extend server session lifetime, or interpret a network failure as sign-out.
+
+The owner approved short-code pairing through an already authenticated phone or laptop.
+The signed-in browser must explicitly approve the code displayed on the owner's TV.
+The form identifies the approving account and warns against codes received from anyone
+else. A password-only TOTP challenge grants no approval. Approval and claim both use the
+origin guard. The server verifies the approving session still belongs to the account and
+has not expired or been revoked, including after creating the new session and before
+sending its cookie. Existing password, MFA, cookie policy and revocation rules apply.
+
+The approval code is eight random letters/digits (about 40 bits). A separate 256-bit
+device code authorizes polling and one-time redemption. Neither code goes in a URL,
+log, or persistent browser state. The server stores only digests and approval IDs for
+five minutes in a bounded in-process map (256 pending requests); restart expires them.
+The route applies persisted per-IP limits, plus a persisted per-account approval limit
+and five-second per-code polling. A successful claim consumes its request before
+session I/O and records a normal login with method `tv_pairing`. This process-local
+design requires approval and claim to reach the same VMN process. The standard
+single-process deployment needs no database migration or new configuration.
+
+- [x] Exercise origin mismatch, password-only TOTP challenge, invalid and expired
+  codes, early polling, wrong-device claims, approving-session sign-out, concurrent
+  redemption and replay. Assert only the successful TV receives a normal secure cookie.
+- [x] Verify in separate browser contexts that approving a displayed code signs in the
+  TV and reload restores its last Workspace. Check the packaged TV UI keeps password
+  sign-in available on older servers and hides sign-in if the server is unreachable.

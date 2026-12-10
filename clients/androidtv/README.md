@@ -5,16 +5,20 @@ First target: the owner's Fire OS 8.1.4.4 device (Android 11). Minimum Android A
 
 ## Use
 
-Sideload the debug APK, open **VMN · Open horizon**, and choose **Connect to VMN**.
-The initial address is `https://vmn.alai-aldebaran.ts.net`. Connectivity comes from the
-owner's Italy router; the app installs no VPN and still requires normal VMN sign-in,
-including TOTP when enabled. Use a keyboard or the TV remote to sign in, then choose a
-Workspace. The next launch restores the last Workspace used by that account on this
-server if the account still has access. **Change Workspace** opens the picker. Consider
-who can see the shared screen each time the dashboard opens.
+Sideload the debug APK and open **VMN · Open horizon**. It goes straight to the saved VMN
+server, initially `https://vmn.alai-aldebaran.ts.net`. **Menu → Connection settings** lets
+you change the server. Connectivity comes from the owner's Italy router.
 
-The APK includes the dashboard; no server upgrade is needed for this client. It uses
-the existing 0.18.0 API. The browser-only version is also built at `/tv.html`.
+For a new or expired sign-in, choose **Get a TV code**, open the address shown on a
+phone or laptop, and approve the code while signed in there. A password and TOTP (when
+enabled) still work directly on the TV. Older servers offer the password form. After
+signing in, choose a Workspace. VMN keeps the normal WebView session and restores the
+last Workspace for the account while the session and membership are valid. **Change
+Workspace** opens the picker. Use **Sign out** before sharing a TV with another account.
+
+The APK includes the dashboard and works with the existing 0.18.0 API. Code sign-in
+requires the server's TV pairing endpoints and `/tv-pairing` page. The browser version
+of the TV dashboard is also built at `/tv.html`.
 `/tv.html?demo=1` is an explicitly labelled scenic demo, with fictional tasks/weather
 and no API requests. The APK's **Preview offline demo** works without a VMN connection.
 
@@ -125,7 +129,7 @@ is not claimed by the development build.
 Keep future panels as bundled presentation components with a read adapter to existing
 authorized APIs. The web dashboard, focus navigation and native shortcuts are separate
 boundaries. Native app actions stay in the native strip/menu; there is no JavaScript bridge.
-Future playback controls, pairing, custom widgets and persisted layouts need explicit
+Future playback controls, custom widgets and persisted layouts need explicit
 design and tests; no downloaded plugin code or speculative framework is introduced.
 
 Source and licence: https://github.com/crimsonclyde/vergissmeinnicht · AGPL-3.0-only.

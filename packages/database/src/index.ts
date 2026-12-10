@@ -1,4 +1,5 @@
 export { openDatabase, type AppDatabase } from './connection.ts';
+export { createSessionAccess } from './access-revocation.ts';
 export { assertNotNewer, DatabaseNewerError, migrationStatus, runMigrations } from './migrate.ts';
 export { createUserRepository } from './user-repository.ts';
 export { createInvitationRepository } from './invitation-repository.ts';

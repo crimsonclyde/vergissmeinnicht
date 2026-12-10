@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { WeatherLocation } from '@vergissmeinnicht/domain';
 import { api, ApiError, type CurrentUser, type WorkspaceSummary, type MyForecast } from '../api.ts';
-import { SignIn } from '../SignIn.tsx';
 import { moonAt } from '../moon.ts';
 import { lunarLightPath } from '../CelestialArt.tsx';
 import { temperature, ATTRIBUTION, WEATHER_SHOW_MAX_MS } from '../weather-view.ts';
 import { t, formatTvTime, formatTvDate } from '../i18n/index.ts';
 import { remoteNavigation } from './navigation.ts';
+import { TvSignIn } from './TvSignIn.tsx';
 import './tv.css';
 
 type Task = { id: string; title: string; when: string };
@@ -135,7 +135,14 @@ function TvApp() {
   const [workspaces, setWorkspaces] = useState<readonly WorkspaceSummary[] | null>(null);
   const [selected, setSelected] = useState<WorkspaceSummary | null>(null);
   const [issue, setIssue] = useState('');
-  useEffect(() => { if (!demo) void api.currentUser().then(setUser).catch(() => setIssue('Cannot reach VMN. Check the router connection and reload.')).finally(() => setLoading(false)); }, []);
+  useEffect(() => {
+    if (demo) return;
+    let active = true;
+    void api.currentUser().then(result => { if (active) setUser(result); })
+      .catch(() => { if (active) setIssue('Cannot reach VMN. Check the router connection and try again.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     if (user === null) return;
     let active = true;
@@ -143,7 +150,7 @@ function TvApp() {
       if (!active) return;
       setWorkspaces(result);
       setSelected(rememberedWorkspace(user.id, result));
-    }).catch(() => { if (active) setIssue('Cannot load Workspaces. Reload to try again.'); });
+    }).catch(() => { if (active) setIssue('Cannot load Workspaces. Try again when connected.'); });
     return () => { active = false; };
   }, [user]);
   if (demo) return <Dashboard workspace="" data={demoSnapshot} status="Scenic demo · no server requests" onWeather={() => undefined} onRefresh={() => location.reload()} />;
@@ -154,7 +161,7 @@ function TvApp() {
     setIssue('');
   }
   if (selected !== null && user !== null) return <Connected key={`${user.id}:${selected.id}`} workspace={selected} onLeave={() => setSelected(null)} onExpired={returnToSignIn} onSignedOut={() => { rememberWorkspace(user.id, null); returnToSignIn(); }} />;
-  return <main className="tv-setup"><div className="tv-setup-card"><p className="tv-eyebrow">VERGISSMEINNICHT / OPEN HORIZON</p><h1>A window into your day.</h1>{issue && <p role="alert">{issue}</p>}{loading ? <p>Connecting…</p> : user === null ? <><p>Sign in to your VMN server. Use the remote or a keyboard.</p><SignIn onSignedIn={setUser} /></> : workspaces === null ? !issue && <p>Loading Workspaces…</p> : <><h2>Choose a Workspace</h2><p>This TV is a shared screen. Choose content everyone in the room may see.</p>{workspaces.map(workspace => <button key={workspace.id} onClick={() => { rememberWorkspace(user.id, workspace.id); setSelected(workspace); }}>{workspace.name}</button>)}{workspaces.length === 0 && <p>No Workspaces available.</p>}</>}<button onClick={() => location.reload()}>Reload</button></div></main>;
+  return <main className="tv-setup"><div className="tv-setup-card"><p className="tv-eyebrow">VERGISSMEINNICHT / OPEN HORIZON</p><h1>A window into your day.</h1>{issue ? <><p role="alert">{issue}</p><button onClick={() => location.reload()}>Try again</button></> : loading ? <p>Connecting…</p> : user === null ? <TvSignIn onSignedIn={setUser} /> : workspaces === null ? <p>Loading Workspaces…</p> : <><h2>Choose a Workspace</h2><p>This TV is a shared screen. Choose content everyone in the room may see.</p>{workspaces.map(workspace => <button key={workspace.id} onClick={() => { rememberWorkspace(user.id, workspace.id); setSelected(workspace); }}>{workspace.name}</button>)}{workspaces.length === 0 && <p>No Workspaces available.</p>}</>}</div></main>;
 }
 
 const root = document.getElementById('root');

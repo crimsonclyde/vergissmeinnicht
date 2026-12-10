@@ -49,6 +49,7 @@ try {
   const mutations = [];
   const workspaceReads = [];
   let denied = false; let tools = ['MOON']; let userId = 'demo-user';
+  let unreachable = true;
   let memberships = ['garden', 'cabin'];
   const names = { garden: 'Garden', cabin: 'Cabin' };
   await live.route('**/api/**', async route => {
@@ -58,7 +59,19 @@ try {
     if (path.startsWith('/api/workspaces/')) workspaceReads.push(path);
     if (denied && path.startsWith('/api/workspaces/')) return route.fulfill({ status: 404, json: { error: 'workspace_not_found' } });
     let json;
-    if (path === '/api/auth/session') json = { user: { id: userId, displayName: 'Demo', email: 'demo@example.invalid', serverAdmin: false } };
+    const user = { id: userId, displayName: 'Demo', email: 'demo@example.invalid', serverAdmin: false };
+    if (path === '/api/auth/sign-in') {
+      expect(request.postDataJSON()).toEqual({ email: 'demo@example.invalid', password: 'fictional test password' });
+      return route.fulfill({ json: { user }, headers: { 'set-cookie': 'tv-check-session=mock; Path=/; HttpOnly; SameSite=Strict; Max-Age=600' } });
+    }
+    if (path === '/api/auth/tv-pairing/status') return route.fulfill({ status: 404, json: { error: 'not_found' } });
+    if (path === '/api/auth/session') {
+      if (unreachable) return route.abort('connectionfailed');
+      if (!(await request.headerValue('cookie'))?.includes('tv-check-session=mock')) {
+        return route.fulfill({ status: 401, json: { error: 'unauthenticated' } });
+      }
+      json = { user };
+    }
     else if (path === '/api/workspaces') json = { workspaces: memberships.map(id => ({ id, name: names[id], role: 'GUEST', tools })) };
     else if (path === '/api/workspaces/garden' || path === '/api/workspaces/cabin') {
       const id = path.split('/').at(-1);
@@ -72,10 +85,18 @@ try {
     await route.fulfill({ json });
   });
   await live.goto(`${base}/tv.html`);
+  await expect(live.getByRole('alert')).toContainText('Cannot reach VMN');
+  await expect(live.getByLabel('Password')).toHaveCount(0);
+  unreachable = false;
+  await live.getByRole('button', { name: 'Try again', exact: true }).click();
+  await live.getByLabel('Email').fill('demo@example.invalid');
+  await live.getByLabel('Password').fill('fictional test password');
+  await live.getByRole('button', { name: 'Sign in', exact: true }).click();
   await live.getByRole('button', { name: 'Garden', exact: true }).click();
   await expect(live.getByText('<script>unsafe</script>', { exact: true })).toBeVisible();
   await live.reload();
   await expect(live.locator('.tv-workspace')).toHaveText('Garden');
+  await expect(live.getByLabel('Password')).toHaveCount(0);
   await live.getByRole('button', { name: 'Change Workspace' }).click();
   await live.getByRole('button', { name: 'Cabin', exact: true }).click();
   await live.reload();
@@ -103,8 +124,48 @@ try {
   await live.getByRole('button', { name: '↻ Refresh', exact: true }).click();
   await expect(live.getByText('<script>unsafe</script>', { exact: true })).toHaveCount(0);
   await expect(live.getByText('Unable to refresh.', { exact: false }).first()).toBeVisible();
-  expect(mutations).toEqual([]);
+  expect(mutations).toEqual(['/api/auth/sign-in']);
+  await live.close();
+
+  const linked = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  linked.on('pageerror', error => errors.push(error.message));
+  let approved = false;
+  let polls = 0;
+  const deviceCode = 'X'.repeat(43);
+  const user = { id: 'paired-user', displayName: 'Demo', email: 'demo@example.invalid', serverAdmin: false };
+  await linked.route('**/api/**', async route => {
+    const request = route.request();
+    switch (new URL(request.url()).pathname) {
+      case '/api/auth/session': return route.fulfill((await request.headerValue('cookie'))?.includes('tv-linked=mock')
+        ? { json: { user } } : { status: 401, json: { error: 'unauthenticated' } });
+      case '/api/auth/tv-pairing/status': return route.fulfill({ json: { available: true } });
+      case '/api/auth/tv-pairing/start': return route.fulfill({ status: 201, json: { userCode: 'J6CP-W3ZM', deviceCode, expiresInSeconds: 300, pollIntervalSeconds: 1 } });
+      case '/api/auth/tv-pairing/claim':
+        expect(request.postDataJSON()).toEqual({ deviceCode });
+        polls++;
+        return route.fulfill(approved
+          ? { json: { status: 'signed_in', user }, headers: { 'set-cookie': 'tv-linked=mock; Path=/; HttpOnly; SameSite=Strict; Max-Age=600' } }
+          : { status: 202, json: { status: 'pending' } });
+      case '/api/workspaces': return route.fulfill({ json: { workspaces: [{ id: 'cabin', name: 'Cabin', role: 'GUEST', tools: [] }] } });
+      case '/api/workspaces/cabin': return route.fulfill({ json: { workspace: { id: 'cabin', name: 'Cabin' }, tools: [], capabilities: [] } });
+      case '/api/workspaces/cabin/home': return route.fulfill({ json: { overdue: [], today: [], upcoming: [] } });
+      default: throw new Error('Unexpected pairing request');
+    }
+  });
+  await linked.goto(`${base}/tv.html`);
+  await linked.getByRole('button', { name: 'Use password' }).click();
+  await expect(linked.getByLabel('Password')).toBeVisible();
+  await linked.getByRole('button', { name: 'Use a TV code instead' }).click();
+  await linked.getByRole('button', { name: 'Get a TV code' }).click();
+  await expect(linked.getByText('J6CP-W3ZM')).toBeVisible();
+  await expect(linked.getByText(`${base}/tv-pairing`, { exact: true })).toBeVisible();
+  await expect.poll(() => polls).toBeGreaterThan(0);
+  approved = true;
+  await linked.getByRole('button', { name: 'Cabin', exact: true }).click();
+  await linked.reload();
+  await expect(linked.locator('.tv-workspace')).toHaveText('Cabin');
+  await expect(linked.getByRole('button', { name: 'Get a TV code' })).toHaveCount(0);
   expect(errors).toEqual([]);
-  console.log('Passed: demo isolation, TV/phone layouts, remote focus, fireplace, live reads, Workspace restore/account isolation/revocation, escaped content, weather-off and Moon gate.');
+  console.log('Passed: demo isolation, remote focus, fireplace, connection retry, password and code sign-in, session and Workspace restore/account isolation/revocation, escaped content, weather-off and Moon gate.');
 } finally { await browser.close(); }
 /* global document, innerWidth, innerHeight, getComputedStyle */

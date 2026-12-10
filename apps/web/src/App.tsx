@@ -11,6 +11,7 @@ import { navigate, parseRoute, usePathname } from './router.tsx';
 import { SignIn } from './SignIn.tsx';
 import { SourceFooter } from './SourceFooter.tsx';
 import { ThemeScene } from './ThemeScene.tsx';
+import { ApproveTvSignIn } from './ApproveTvSignIn.tsx';
 import { t } from './i18n/index.ts';
 import { setSettingsTheme, usesSettingsTheme } from './theme.ts';
 
@@ -114,6 +115,7 @@ export function App() {
       <PublicLayout>
         {/* The Knot token stays in the address bar; after sign-in the app resolves it. */}
         {route.page === 'knot' && <p role="status">{t('knot.signInHint')}</p>}
+        {route.page === 'tv-pairing' && <p>{t('tvPairing.browserSignIn')}</p>}
         {cleanupFailed && <p role="alert">{t('offline.cleanupFailed')}</p>}
         <SignIn
           onSignedIn={(signedIn) => {
@@ -126,6 +128,7 @@ export function App() {
       </PublicLayout>
     );
   }
+  if (route.page === 'tv-pairing') return <PublicLayout><ApproveTvSignIn key={user.id} user={user} /></PublicLayout>;
   return (
     <OfflineProvider key={user.id} userId={user.id}>
       <AppShell

@@ -49,6 +49,8 @@ body { margin:0; background:#10191c; color:var(--tv-ink); font-family:system-ui,
 .tv-scene-caption small { display:block; margin-top:.4rem; letter-spacing:0; }
 .tv-setup { position:relative; isolation:isolate; min-height:100svh; background-size:cover; background-position:center; padding:5vh 6vw; }
 .tv-setup-card { max-width:680px; padding:2rem; border:1px solid var(--tv-line); border-radius:16px; background:var(--tv-panel); }
+.tv-pair-address { display:block; overflow-wrap:anywhere; }
+.tv-pair-code { font-size:clamp(2rem,4vw,3rem); font-variant-numeric:tabular-nums; font-weight:700; letter-spacing:.12em; }
 .tv-setup h1 { font:2.7rem Georgia,serif; }
 .tv-setup button { margin:.5rem .5rem .5rem 0; }
 .tv-setup input { display:block; width:100%; border-radius:8px; margin:.5rem 0 1rem; }

@@ -1,5 +1,5 @@
 import { CLIENT_IP_HEADER, SESSION_POLICY } from '@vergissmeinnicht/auth';
-import { ownAvatarVersion } from '@vergissmeinnicht/application';
+import { ownAvatarVersion, type SecondFactorMethod } from '@vergissmeinnicht/application';
 import { canAuthenticate, type User, type UserId } from '@vergissmeinnicht/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppServices } from '../composition.ts';
@@ -44,6 +44,17 @@ export function publicUser(user: User) {
 /** The signed-in person as the client sees them, with their profile picture's version (section 29) or null. */
 export async function sessionUser(services: AppServices, user: User) {
   return { ...publicUser(user), avatar: await ownAvatarVersion(services.avatars, { user }) };
+}
+
+export function recordLogin(services: AppServices, user: User, sessionId: string, method: 'password' | SecondFactorMethod | 'tv_pairing') {
+  services.securityEvents.record({
+    type: 'LOGIN_SUCCEEDED',
+    actor: { kind: 'user', userId: user.id, displayName: user.displayName },
+    subjectType: 'user',
+    subjectId: user.id,
+    occurredAt: new Date(),
+    metadata: { sessionId, method },
+  });
 }
 
 /** Deletes the server-side session named by the request cookie and clears the cookie. */
