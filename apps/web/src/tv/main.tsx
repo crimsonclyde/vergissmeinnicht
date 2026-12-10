@@ -66,7 +66,7 @@ function Dashboard({ workspace, data, status, onRefresh, onWeather, onSwitch, on
   </main>;
 }
 
-function Connected({ workspace, onLeave, onExpired }: { workspace: WorkspaceSummary; onLeave: () => void; onExpired: () => void }) {
+function Connected({ workspace, onLeave, onExpired, onSignedOut }: { workspace: WorkspaceSummary; onLeave: () => void; onExpired: () => void; onSignedOut: () => void }) {
   const [data, setData] = useState<Snapshot | null>(null);
   const [status, setStatus] = useState('Loading your day…');
   const [revision, setRevision] = useState(0);
@@ -103,28 +103,58 @@ function Connected({ workspace, onLeave, onExpired }: { workspace: WorkspaceSumm
   }, [workspace.id, revision, weatherWanted, onExpired]);
   async function signOut() {
     setData(null);
-    try { await api.signOut(); onExpired(); } catch { setStatus('Sign-out could not reach VMN. Retry when connected.'); }
+    try { await api.signOut(); onSignedOut(); } catch { setStatus('Sign-out could not reach VMN. Retry when connected.'); }
   }
   return <Dashboard workspace={workspace.name} data={data} status={status} onRefresh={() => setRevision(value => value + 1)} onWeather={() => setWeatherWanted(true)} onSwitch={onLeave} onSignOut={() => { void signOut(); }} />;
+}
+
+// Storage is isolated by origin. Keep the TV choice separate from the web app's
+// default Workspace and use it only after the current account's memberships load.
+function workspacePreference(userId: string) {
+  return `vmn.tv.lastWorkspace.${userId}`;
+}
+
+function rememberedWorkspace(userId: string, workspaces: readonly WorkspaceSummary[]) {
+  try {
+    const id = localStorage.getItem(workspacePreference(userId));
+    return workspaces.find(workspace => workspace.id === id) ?? null;
+  } catch { return null; }
+}
+
+function rememberWorkspace(userId: string, workspaceId: string | null) {
+  try {
+    if (workspaceId === null) localStorage.removeItem(workspacePreference(userId));
+    else localStorage.setItem(workspacePreference(userId), workspaceId);
+  } catch { /* The picker remains usable when storage is disabled. */ }
 }
 
 function TvApp() {
   useRemote();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(!demo);
-  const [workspaces, setWorkspaces] = useState<readonly WorkspaceSummary[]>([]);
+  const [workspaces, setWorkspaces] = useState<readonly WorkspaceSummary[] | null>(null);
   const [selected, setSelected] = useState<WorkspaceSummary | null>(null);
   const [issue, setIssue] = useState('');
   useEffect(() => { if (!demo) void api.currentUser().then(setUser).catch(() => setIssue('Cannot reach VMN. Check the router connection and reload.')).finally(() => setLoading(false)); }, []);
   useEffect(() => {
     if (user === null) return;
     let active = true;
-    void api.workspaces().then(result => { if (active) setWorkspaces(result); }).catch(() => { if (active) setIssue('Cannot load Workspaces. Reload to try again.'); });
+    void api.workspaces().then(result => {
+      if (!active) return;
+      setWorkspaces(result);
+      setSelected(rememberedWorkspace(user.id, result));
+    }).catch(() => { if (active) setIssue('Cannot load Workspaces. Reload to try again.'); });
     return () => { active = false; };
   }, [user]);
   if (demo) return <Dashboard workspace="" data={demoSnapshot} status="Scenic demo · no server requests" onWeather={() => undefined} onRefresh={() => location.reload()} />;
-  if (selected !== null && user !== null) return <Connected key={`${user.id}:${selected.id}`} workspace={selected} onLeave={() => setSelected(null)} onExpired={() => { setUser(null); setSelected(null); setWorkspaces([]); }} />;
-  return <main className="tv-setup"><div className="tv-setup-card"><p className="tv-eyebrow">VERGISSMEINNICHT / OPEN HORIZON</p><h1>A window into your day.</h1>{issue && <p role="alert">{issue}</p>}{loading ? <p>Connecting…</p> : user === null ? <><p>Sign in to your VMN server. Use the remote or a keyboard.</p><SignIn onSignedIn={setUser} /></> : <><h2>Choose a Workspace</h2><p>This TV is a shared screen. Choose content everyone in the room may see.</p>{workspaces.map(workspace => <button key={workspace.id} onClick={() => setSelected(workspace)}>{workspace.name}</button>)}{workspaces.length === 0 && <p>No Workspaces available.</p>}</>}<button onClick={() => location.reload()}>Reload</button></div></main>;
+  function returnToSignIn() {
+    setUser(null);
+    setSelected(null);
+    setWorkspaces(null);
+    setIssue('');
+  }
+  if (selected !== null && user !== null) return <Connected key={`${user.id}:${selected.id}`} workspace={selected} onLeave={() => setSelected(null)} onExpired={returnToSignIn} onSignedOut={() => { rememberWorkspace(user.id, null); returnToSignIn(); }} />;
+  return <main className="tv-setup"><div className="tv-setup-card"><p className="tv-eyebrow">VERGISSMEINNICHT / OPEN HORIZON</p><h1>A window into your day.</h1>{issue && <p role="alert">{issue}</p>}{loading ? <p>Connecting…</p> : user === null ? <><p>Sign in to your VMN server. Use the remote or a keyboard.</p><SignIn onSignedIn={setUser} /></> : workspaces === null ? !issue && <p>Loading Workspaces…</p> : <><h2>Choose a Workspace</h2><p>This TV is a shared screen. Choose content everyone in the room may see.</p>{workspaces.map(workspace => <button key={workspace.id} onClick={() => { rememberWorkspace(user.id, workspace.id); setSelected(workspace); }}>{workspace.name}</button>)}{workspaces.length === 0 && <p>No Workspaces available.</p>}</>}<button onClick={() => location.reload()}>Reload</button></div></main>;
 }
 
 const root = document.getElementById('root');

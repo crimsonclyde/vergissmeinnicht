@@ -47,16 +47,24 @@ try {
   const live = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   live.on('pageerror', error => errors.push(error.message));
   const mutations = [];
-  let denied = false; let tools = ['MOON'];
+  const workspaceReads = [];
+  let denied = false; let tools = ['MOON']; let userId = 'demo-user';
+  let memberships = ['garden', 'cabin'];
+  const names = { garden: 'Garden', cabin: 'Cabin' };
   await live.route('**/api/**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() !== 'GET') mutations.push(path);
+    if (path.startsWith('/api/workspaces/')) workspaceReads.push(path);
     if (denied && path.startsWith('/api/workspaces/')) return route.fulfill({ status: 404, json: { error: 'workspace_not_found' } });
     let json;
-    if (path === '/api/auth/session') json = { user: { id: 'demo-user', displayName: 'Demo', email: 'demo@example.invalid', serverAdmin: false } };
-    else if (path === '/api/workspaces') json = { workspaces: [{ id: 'garden', name: 'Garden', role: 'GUEST', tools }] };
-    else if (path === '/api/workspaces/garden') json = { workspace: { id: 'garden', name: 'Garden', role: 'GUEST' }, tools, capabilities: [] };
+    if (path === '/api/auth/session') json = { user: { id: userId, displayName: 'Demo', email: 'demo@example.invalid', serverAdmin: false } };
+    else if (path === '/api/workspaces') json = { workspaces: memberships.map(id => ({ id, name: names[id], role: 'GUEST', tools })) };
+    else if (path === '/api/workspaces/garden' || path === '/api/workspaces/cabin') {
+      const id = path.split('/').at(-1);
+      expect(memberships).toContain(id);
+      json = { workspace: { id, name: names[id], role: 'GUEST' }, tools, capabilities: [] };
+    }
     else if (path.endsWith('/moon')) { expect(tools).toContain('MOON'); json = { location: null }; }
     else if (path.endsWith('/home')) json = { overdue: [], today: [{ id: 'water', schedule: { title: '<script>unsafe</script>', timeZone: 'Europe/Rome' }, dueDate: '2026-12-09', time: null, responsible: null }], upcoming: [] };
     else if (path.endsWith('/forecast')) json = { forecast: null, reason: 'weather_off' };
@@ -66,6 +74,25 @@ try {
   await live.goto(`${base}/tv.html`);
   await live.getByRole('button', { name: 'Garden', exact: true }).click();
   await expect(live.getByText('<script>unsafe</script>', { exact: true })).toBeVisible();
+  await live.reload();
+  await expect(live.locator('.tv-workspace')).toHaveText('Garden');
+  await live.getByRole('button', { name: 'Change Workspace' }).click();
+  await live.getByRole('button', { name: 'Cabin', exact: true }).click();
+  await live.reload();
+  await expect(live.locator('.tv-workspace')).toHaveText('Cabin');
+  await expect(live.getByText('<script>unsafe</script>', { exact: true })).toBeVisible();
+  userId = 'second-user';
+  const readCount = workspaceReads.length;
+  await live.reload();
+  await expect(live.getByRole('button', { name: 'Cabin', exact: true })).toBeVisible();
+  expect(workspaceReads).toHaveLength(readCount);
+  userId = 'demo-user';
+  memberships = ['garden'];
+  await live.reload();
+  await expect(live.getByRole('button', { name: 'Garden', exact: true })).toBeVisible();
+  await expect(live.getByRole('button', { name: 'Cabin', exact: true })).toHaveCount(0);
+  expect(workspaceReads).toHaveLength(readCount);
+  await live.getByRole('button', { name: 'Garden', exact: true }).click();
   await expect(live.locator('.tv-panel').nth(1).getByText('Set Workspace location')).toHaveCount(3);
   await live.getByRole('button', { name: 'Load weather', exact: true }).click();
   await expect(live.getByText('Forecast unavailable: weather off')).toBeVisible();
@@ -78,6 +105,6 @@ try {
   await expect(live.getByText('Unable to refresh.', { exact: false }).first()).toBeVisible();
   expect(mutations).toEqual([]);
   expect(errors).toEqual([]);
-  console.log('Passed: demo isolation, TV/phone layouts, remote focus, scenery, fireplace exit/idle/reduced motion, live reads, escaped content, weather-off, Moon gate and revoked access.');
+  console.log('Passed: demo isolation, TV/phone layouts, remote focus, fireplace, live reads, Workspace restore/account isolation/revocation, escaped content, weather-off and Moon gate.');
 } finally { await browser.close(); }
 /* global document, innerWidth, innerHeight, getComputedStyle */

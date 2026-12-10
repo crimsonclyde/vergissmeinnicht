@@ -9924,3 +9924,28 @@ CVE-2026-136270 (fixed package 2.36-9+deb12u15). This task changes no Dockerfile
 or production runtime packages; the APK workflow itself is green. Keep the PR draft
 pending the normal production security follow-up and physical TV checks. No merge,
 release or live deployment was performed. Owner release count remains 81, next 82.
+
+
+### 51.2 — Fire TV Home, visual app shortcuts and last Workspace (2026-12-10)
+
+**Implemented:** Native **Use VMN as Home** opens the platform's Home choice. The
+separate Fire TV opt-in redirects Amazon Home through a locally approved Accessibility
+service. **+ Apps** opens a remote-operated artwork grid, with the same TV banners or
+fallback icons in the dashboard strip. Existing package-ID pins still work, including
+removal, the 12-pin limit and the built-in YouTube shortcut. After successful session
+and membership reads, the dashboard restores the current account's last Workspace for
+the server. **Change Workspace** remains available.
+
+**Checks:** production web build, packaged dashboard browser checks including account
+switching and revoked Workspace membership, web typecheck, lint, and 11 focused Vitest
+tests passed. The Android debug APK assembled and its signature verified. Android lint
+and JVM tests passed. On the AFTCUD6595 Fire TV, ADB remote key events navigated the
+artwork picker and pressing Home opened VMN with its redirect enabled. Turning it off
+removed the service. An ARTE banner pin survived a restart. Tests used a side-by-side
+preview with fictional dashboard data and restored the existing launcher settings.
+
+**Security surface changed:** yes, local Accessibility opt-in and local Workspace
+preference. See the [TV security checks](security.md#tv-home-visual-pins-and-workspace-restoration-512-2026-12-10).
+The system Home picker and real-account sign-in/reopen still need manual device checks.
+Hosted and local debug signing keys differ, so the existing installation and its data
+were preserved alongside the preview. Owner release count stays 81; next remains 82.

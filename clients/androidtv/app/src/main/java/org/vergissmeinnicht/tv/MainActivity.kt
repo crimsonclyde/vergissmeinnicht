@@ -1,21 +1,28 @@
 package org.vergissmeinnicht.tv
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.webkit.*
 import android.widget.*
 import java.io.ByteArrayInputStream
 
-/** No JavaScript bridge. Native app launching is reachable only from the physical Menu key. */
+/** Local TV controls live outside the WebView and its network content. */
 class MainActivity : Activity() {
     private var web: WebView? = null
-    private val preferences by lazy { getSharedPreferences("tv", MODE_PRIVATE) }
+    private val preferences by lazy { getSharedPreferences(TV_PREFERENCES, MODE_PRIVATE) }
+    private val appShortcuts by lazy { TvAppShortcuts(this, preferences) }
     private val demoOrigin = "https://vmn-tv.invalid"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,6 +36,7 @@ class MainActivity : Activity() {
 
     private fun setup() {
         destroyWeb()
+        appShortcuts.detachStrip()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(70, 32, 70, 32); setBackgroundColor(Color.rgb(20, 42, 45)) }
         layout.addView(TextView(this).apply { text = "VMN · Open horizon"; textSize = 30f; setTextColor(Color.WHITE) })
@@ -46,7 +54,8 @@ class MainActivity : Activity() {
             } else { preferences.edit().putString("origin", origin).apply(); open(origin, false) }
         }
         button("Preview offline demo") { open(demoOrigin, true) }
-        button("Launch a TV app") { apps() }
+        button("Launch a TV app", appShortcuts::showPicker)
+        button(getString(R.string.home_settings), ::homeSettings)
         setContentView(ScrollView(this).apply { addView(layout) })
     }
 
@@ -94,7 +103,7 @@ class MainActivity : Activity() {
         }
         val frame = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(20, 42, 45)) }
         frame.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        frame.addView(shortcuts())
+        frame.addView(appShortcuts.createStrip())
         setContentView(frame)
         view.loadUrl("$origin/tv.html" + if (demo) "?demo=1" else "")
         view.requestFocus()
@@ -103,69 +112,75 @@ class MainActivity : Activity() {
     private fun refused() = WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
     private fun menu() {
-        AlertDialog.Builder(this).setTitle("VMN TV").setItems(arrayOf("Back to dashboard", "Launch or pin a TV app", "Connection settings", "Forget this device's login", "About VMN")) { _, item ->
-            when (item) { 1 -> apps(); 2 -> setup(); 4 -> AlertDialog.Builder(this).setTitle("VMN · Open horizon").setMessage("AGPL-3.0-only\nSource: github.com/crimsonclyde/vergissmeinnicht\nMusic and movie playback belongs to the installed apps. Default Home support depends on your TV firmware.").setPositiveButton("Close", null).show(); 3 -> {
-                destroyWeb()
-                CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush(); setup() }
-                WebStorage.getInstance().deleteAllData()
-            } }
-        }.show()
-    }
-
-    private fun apps() {
-        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-        val installed = packageManager.queryIntentActivities(query, 0).filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-        if (installed.isEmpty()) { Toast.makeText(this, "No other TV apps found", Toast.LENGTH_LONG).show(); return }
-        AlertDialog.Builder(this).setTitle("TV apps").setItems(installed.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, index ->
-            val info = installed[index].activityInfo
-            val pins = preferences.getStringSet("pins", emptySet())?.toMutableSet() ?: mutableSetOf()
-            val pinned = pins.contains(info.packageName)
-            AlertDialog.Builder(this).setTitle(installed[index].loadLabel(packageManager)).setItems(arrayOf("Open app", if (pinned) "Remove from dashboard" else "Pin to dashboard")) { _, action ->
-                if (action == 0) launch(info.packageName)
-                else {
-                    if (pinned) pins.remove(info.packageName) else if (pins.size < 12) pins.add(info.packageName)
-                    else Toast.makeText(this, "Up to 12 apps can be pinned", Toast.LENGTH_LONG).show()
-                    preferences.edit().putStringSet("pins", pins).apply()
-                    // Rebuild only the native shortcut strip, preserving the web session and dashboard.
-                    val parent = web?.parent as? LinearLayout
-                    if (parent != null) { parent.removeViewAt(parent.childCount - 1); parent.addView(shortcuts()) }
+        val items = arrayOf("Back to dashboard", "Launch or pin a TV app", getString(R.string.home_settings),
+            "Connection settings", "Forget this device's login", "About VMN")
+        AlertDialog.Builder(this).setTitle("VMN TV").setItems(items) { _, item ->
+            when (item) {
+                1 -> appShortcuts.showPicker()
+                2 -> homeSettings()
+                3 -> setup()
+                4 -> {
+                    destroyWeb()
+                    CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush(); setup() }
+                    WebStorage.getInstance().deleteAllData()
                 }
-            }.show()
+                5 -> AlertDialog.Builder(this).setTitle("VMN · Open horizon")
+                    .setMessage("AGPL-3.0-only\nSource: github.com/crimsonclyde/vergissmeinnicht\nMusic and movie playback belongs to the installed apps. Default Home support depends on your TV firmware.")
+                    .setPositiveButton("Close", null).show()
+            }
         }.show()
     }
 
-    private fun launch(packageId: String) {
-        try {
-            val intent = packageManager.getLeanbackLaunchIntentForPackage(packageId) ?: packageManager.getLaunchIntentForPackage(packageId)
-            if (intent != null) startActivity(intent) else Toast.makeText(this, "App unavailable. Use Apps to update your shortcuts.", Toast.LENGTH_LONG).show()
-        } catch (_: Exception) { Toast.makeText(this, "This app could not be opened", Toast.LENGTH_LONG).show() }
+    private fun homeSettings() {
+        val actions = mutableListOf(R.string.system_home_settings to ::chooseSystemHome)
+        var title = R.string.home_settings
+        if (Build.MANUFACTURER.equals("Amazon", ignoreCase = true)) {
+            val optedIn = preferences.getBoolean(HOME_REDIRECT, false)
+            if (optedIn) {
+                val manager = getSystemService(AccessibilityManager::class.java)
+                val active = manager?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                    ?.any { it.resolveInfo.serviceInfo.name == HomeRedirectService::class.java.name } == true
+                title = if (active) R.string.home_redirect_enabled else R.string.home_redirect_waiting
+                actions.add(R.string.accessibility_settings to ::openAccessibilitySettings)
+                actions.add(R.string.disable_home_redirect to ::disableHomeRedirect)
+            } else actions.add(R.string.enable_home_redirect to ::enableHomeRedirect)
+        }
+        AlertDialog.Builder(this).setTitle(title).setItems(actions.map { getString(it.first) }.toTypedArray()) { _, item ->
+            actions[item].second()
+        }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
-    private fun shortcuts(): HorizontalScrollView {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(24, 0, 24, 0) }
-        fun shortcut(label: String, packageId: String? = null, action: () -> Unit) { row.addView(Button(this).apply {
-            text = label; textSize = 13f; setOnClickListener { action() }
-            if (packageId != null) try {
-                val icon = packageManager.getApplicationIcon(packageId)
-                val size = (24 * resources.displayMetrics.density).toInt()
-                icon.setBounds(0, 0, size, size)
-                setCompoundDrawables(icon, null, null, null)
-                compoundDrawablePadding = (8 * resources.displayMetrics.density).toInt()
-            } catch (_: Exception) { /* Label remains usable. */ }
-        }) }
-        shortcut("+ Apps") { apps() }
-        shortcut("YouTube Music") {
-            val installed = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0).map { it.activityInfo.packageName }
-            val music = listOf("com.google.android.apps.youtube.music", "com.amazon.firetv.youtube", "com.google.android.youtube.tv").firstOrNull { it in installed || packageManager.getLaunchIntentForPackage(it) != null }
-            if (music != null) launch(music) else Toast.makeText(this, "Install YouTube or YouTube Music, or choose it through Apps. In YouTube, open Music.", Toast.LENGTH_LONG).show()
+    @Suppress("DEPRECATION")
+    private fun chooseSystemHome() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = getSystemService(RoleManager::class.java)
+            if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+                try { startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), 1); return }
+                catch (_: ActivityNotFoundException) { /* Try the system picker below. */ }
+            }
         }
-        val pins = preferences.getStringSet("pins", emptySet())?.toMutableSet() ?: mutableSetOf()
-        for (packageId in pins.sorted()) {
-            try { shortcut(packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageId, 0)).toString(), packageId) { launch(packageId) } }
-            catch (_: Exception) { pins.remove(packageId) }
-        }
-        preferences.edit().putStringSet("pins", pins).apply()
-        return HorizontalScrollView(this).apply { addView(row); isHorizontalScrollBarEnabled = false }
+        openSettings(Settings.ACTION_HOME_SETTINGS)
+    }
+
+    private fun openAccessibilitySettings() = openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+
+    private fun openSettings(action: String) {
+        try { startActivity(Intent(action)) }
+        catch (_: ActivityNotFoundException) { Toast.makeText(this, R.string.home_settings_unavailable, Toast.LENGTH_LONG).show() }
+        catch (_: SecurityException) { Toast.makeText(this, R.string.home_settings_unavailable, Toast.LENGTH_LONG).show() }
+    }
+
+    private fun enableHomeRedirect() {
+        AlertDialog.Builder(this).setTitle(R.string.enable_home_redirect)
+            .setMessage(R.string.home_redirect_consent)
+            .setPositiveButton(R.string.accessibility_settings) { _, _ ->
+                preferences.edit().putBoolean(HOME_REDIRECT, true).apply()
+                openAccessibilitySettings()
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun disableHomeRedirect() {
+        preferences.edit().putBoolean(HOME_REDIRECT, false).apply()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

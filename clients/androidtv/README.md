@@ -8,8 +8,10 @@ First target: the owner's Fire OS 8.1.4.4 device (Android 11). Minimum Android A
 Sideload the debug APK, open **VMN · Open horizon**, and choose **Connect to VMN**.
 The initial address is `https://vmn.alai-aldebaran.ts.net`. Connectivity comes from the
 owner's Italy router; the app installs no VPN and still requires normal VMN sign-in,
-including TOTP when enabled. Use a keyboard or the TV remote to sign in, then explicitly
-choose a Workspace. Consider who can see this shared screen.
+including TOTP when enabled. Use a keyboard or the TV remote to sign in, then choose a
+Workspace. The next launch restores the last Workspace used by that account on this
+server if the account still has access. **Change Workspace** opens the picker. Consider
+who can see the shared screen each time the dashboard opens.
 
 The APK includes the dashboard; no server upgrade is needed for this client. It uses
 the existing 0.18.0 API. The browser-only version is also built at `/tv.html`.
@@ -17,10 +19,11 @@ the existing 0.18.0 API. The browser-only version is also built at `/tv.html`.
 and no API requests. The APK's **Preview offline demo** works without a VMN connection.
 
 - Remote arrows move focus; Select activates a control. Text inputs retain editing keys.
-- **Menu** opens TV apps, connection settings, local login removal and About.
-- **+ Apps** → choose an installed TV app → **Pin to dashboard**. Up to 12 apps;
-  icons and labels appear in a native shortcut strip. The same menu removes a pin.
-  Uninstalled apps are pruned. Movie apps open normally; VMN does not play their streams.
+- **Menu** opens TV apps, Home and connection settings, local login removal and About.
+- **+ Apps** opens a grid with the artwork of installed TV apps. Choose one and select
+  **Pin to dashboard** to add it to the native shortcut strip. Tiles use the app's Android
+  TV banner, with an icon fallback. Open or remove any of the 12 pins from the picker or
+  hold Select on its tile. Uninstalled apps are pruned. Movie apps play in their own apps.
 - **YouTube Music** launches the installed YouTube Music app, or YouTube on Fire TV.
   Open Music there. It does not claim auto-play, embedded playback or playback controls.
   Returning to VMN while audio continues depends on the installed app and its account.
@@ -40,9 +43,27 @@ and no API requests. The APK's **Preview offline demo** works without a VMN conn
   This is an in-app ambient mode, not Fire TV's system screensaver. VMN keeps the screen
   on while open; system display/sleep policy can still override it.
 
-The app registers Android's HOME category as well as the TV launcher category. Devices
-which expose a default Home picker can choose it there. Fire TV may ignore this and keep
-Amazon Home. No launcher disabling, accessibility service or ADB workaround is included.
+### Use VMN as Home
+
+Open **Menu → Use VMN as Home → Choose the system Home app** and choose VMN if the TV
+offers it. On Fire TV, **Enable Fire TV Home redirect** adds an optional Accessibility
+service. Turn off any other launcher override before enabling **VMN Home redirect** in
+Accessibility. Amazon Home stays registered with the system. When its Home screen
+appears, the service opens VMN. The service receives Amazon Home window identifiers
+only and has no screen-content or remote-key access. **Turn off Fire TV Home redirect**
+disables the service from the same menu.
+
+Some Fire OS builds hide the Accessibility service picker. After opting in inside VMN,
+check the enabled components with `adb shell settings get secure enabled_accessibility_services`.
+On your own ADB-connected TV, the component to enable is
+`org.vergissmeinnicht.tv/org.vergissmeinnicht.tv.HomeRedirectService`. If VMN will be the
+only enabled service, use the commands below. If other services are enabled, preserve
+their colon-separated entries and remove any competing Home override before appending VMN.
+
+```sh
+adb shell settings put secure enabled_accessibility_services org.vergissmeinnicht.tv/org.vergissmeinnicht.tv.HomeRedirectService
+adb shell settings put secure accessibility_enabled 1
+```
 
 ## Build
 

@@ -2737,3 +2737,27 @@ credential, release publication or deployment is introduced. Hosted debug signin
 ephemeral per run, so reinstall may be required across artifacts. The test job checks
 APK signing/integrity before upload. This does not claim release signing or a full
 Android vulnerability review. Source/push/hosted-run verification is recorded in 51.1.
+
+
+### TV Home, visual pins and Workspace restoration (51.2, 2026-12-10)
+
+The system Home choice uses the platform's user-consent flow. The optional Fire TV
+redirect requires both VMN opt-in and Android Accessibility approval. Android alone can
+bind the service. Its subscription is limited to window-state events from the Amazon
+launcher package, and only exact Home activity names trigger it. It requests neither
+window content nor key events, reads no event text, logs no events, and starts only the
+explicit local VMN activity. Turning the opt-in off also disables the bound service.
+App art is obtained from the OS for installed TV apps; native tiles keep package-only
+pins and launch through Android's installed-app intents on user action.
+
+The last Workspace is an opaque ID stored for the account in origin-local storage.
+Restoration follows authentication and a fresh membership listing. A missing membership
+returns to the picker; if access is revoked during use, failed API reads clear the
+dashboard as before. Sign out removes the current account's preference. Forgetting the
+device login or changing the origin clears the local WebView data. Existing server
+authorization and session expiry apply to each request.
+
+- [x] Verify only exact Amazon Home activities match the redirect and reject other
+  packages, Settings, missing identifiers and similar class names (Android JVM test).
+- [x] Restore only the current account's last Workspace, respect a changed selection,
+  and issue no detail requests for a removed Workspace (bundled dashboard browser check).
