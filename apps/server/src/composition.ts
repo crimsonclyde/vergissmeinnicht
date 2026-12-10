@@ -1,5 +1,5 @@
 import {createAskOpenAI} from './integrations/ask-openai.ts';
-import {createAskRepository} from '@vergissmeinnicht/database';
+import { createAskRepository, createSessionAccess } from '@vergissmeinnicht/database';
 import type {AskProvider,AskDeps} from '@vergissmeinnicht/application';
 import { createAddressSearch } from './map-data/address-search.ts';
 import { createMapRepository, createMapMediaRepository, mapAttachmentPolicy } from '@vergissmeinnicht/database';
@@ -162,6 +162,7 @@ export interface AppServices {
   /** Offered to every user via `GET /api/about` (AGPL-3.0 §13). */
   readonly sourceCodeUrl: string;
   readonly auth: Auth;
+  readonly sessionAccess: ReturnType<typeof createSessionAccess>;
   readonly users: UserRepository;
   readonly invitations: InvitationDeps;
   readonly mfa: MfaDeps;
@@ -441,6 +442,7 @@ export function createServices(config: AppConfig, database: AppDatabase, overrid
       mcp:createMcpRepository(database,config.publicOrigin+'/mcp'),
       sourceCodeUrl: config.sourceCodeUrl,
       auth,
+      sessionAccess: createSessionAccess(database),
       users: userRepository,
       invitations,
       mfa,

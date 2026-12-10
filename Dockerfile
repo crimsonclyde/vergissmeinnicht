@@ -89,11 +89,12 @@ RUN node deploy/server-notices.ts node_modules/.pnpm > third-party-notices-serve
 FROM patched-base AS runtime
 # The pinned Node image predates Bookworm security updates of PCRE2 (CVE-2026-103111) and Perl
 # (perl-base; CVE-2026-13221, -8376, -42496, -42497, -48962, -57432, -57433), PAM (CVE-2025-6020),
-# Zstandard (CVE-2026-124851) and zlib (CVE-2026-85091). Use Debian's signed repositories, require
-# the fixed versions, and keep the image scan gate.
+# Zstandard (CVE-2026-124851), zlib (CVE-2026-85091), glibc (DLA-4975-1) and util-linux
+# (DLA-4976-1). Use Debian's signed repositories and require the fixed versions.
 RUN apt-get update \
   && apt-get install -y --only-upgrade --no-install-recommends \
     libpcre2-8-0 perl-base libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g \
+    libc6 libc-bin bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra \
   && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libpcre2-8-0)" ge 10.42-1+deb12u2 \
   && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' perl-base)" ge 5.36.0-7+deb12u4 \
   && for package in libpam-modules libpam-modules-bin libpam-runtime libpam0g; do \
@@ -101,6 +102,13 @@ RUN apt-get update \
   done \
   && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libzstd1)" ge 1.5.4+dfsg2-5+deb12u1 \
   && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' zlib1g)" ge 1:1.2.13.dfsg-1+deb12u1 \
+  && for package in libc6 libc-bin; do \
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge 2.36-9+deb12u15 || exit 1; \
+  done \
+  && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' bsdutils)" ge 1:2.38.1-5+deb12u4 \
+  && for package in libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra; do \
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge 2.38.1-5+deb12u4 || exit 1; \
+  done \
   && rm -rf /var/lib/apt/lists/*
 LABEL org.opencontainers.image.title="VergissMeinNicht" \
       org.opencontainers.image.description="Repeatable procedures with trustworthy execution history" \

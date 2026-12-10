@@ -1,0 +1,101 @@
+name: Android TV test APK
+
+on:
+  push:
+    paths:
+      - 'clients/androidtv/**'
+      - 'apps/web/**'
+      - 'packages/domain/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'patches/**'
+      - 'tsconfig*.json'
+      - 'vitest.config.ts'
+      - 'eslint.config.js'
+      - '.nvmrc'
+      - '.github/workflows/androidtv.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: androidtv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: pnpm install --frozen-lockfile
+      - name: Check TV presentation
+        run: |
+          pnpm --filter @vergissmeinnicht/web typecheck
+          pnpm exec eslint apps/web/src/tv apps/web/src/i18n/index.ts apps/web/vite.config.ts clients/androidtv/*.mjs
+          pnpm exec vitest run apps/web/src/tv/navigation.test.ts apps/web/src/moon.test.ts apps/web/src/precache-manifest.test.ts
+      - name: Build and bundle dashboard
+        run: |
+          pnpm build
+          node clients/androidtv/prepare-assets.mjs
+      - name: Install Chromium
+        run: pnpm exec playwright install chromium
+      - name: Verify the exact APK dashboard assets
+        run: |
+          python3 -m http.server 3000 --bind 127.0.0.1 --directory clients/androidtv/app/src/main/assets > "$RUNNER_TEMP/tv-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:3000/tv.html > /dev/null; then break; fi
+            sleep 1
+          done
+          node clients/androidtv/check-dashboard.mjs
+      - name: Install Android SDK packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
+      - name: Build, lint and test Android client
+        working-directory: clients/androidtv
+        run: ./gradlew --no-daemon --console=plain :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+      - name: Verify APK and create checksum
+        working-directory: clients/androidtv/app/build/outputs/apk/debug
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app-debug.apk
+          unzip -t app-debug.apk
+          sha256sum app-debug.apk > app-debug.apk.sha256
+      - name: Prepare download folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/vmn-tv-apk"
+          cp clients/androidtv/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/vmn-tv-apk/"
+          cp clients/androidtv/app/build/outputs/apk/debug/app-debug.apk.sha256 "$RUNNER_TEMP/vmn-tv-apk/"
+          cp clients/androidtv/README.md "$RUNNER_TEMP/vmn-tv-apk/"
+      - name: Upload sideloadable test APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vmn-tv-test-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vmn-tv-apk/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload check reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vmn-tv-checks-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            clients/androidtv/app/build/reports/
+            clients/androidtv/app/build/test-results/
+            .var/tv-checks/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

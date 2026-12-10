@@ -9845,3 +9845,156 @@ health response, checked the served asset against the latest build, and opened t
 
 **Remaining:** owner walkthrough, full browser regression, and pairing against a real Telegram
 bot. The local demo uses its existing isolated accounts. No release or deployment.
+
+
+## 51 — VMN TV / Open horizon dashboard and launcher (owner request 2026-12-09)
+
+**Status: DONE — initial development client; physical-device validation remains.**
+Owner selected Fire OS 8.1.4.4, the existing repository under `clients/androidtv`, a
+picturesque extensible dashboard, fireplace, weather/Moon/what-to-do, pinned app launching
+and YouTube Music. Server origin is `https://vmn.alai-aldebaran.ts.net`, reached through
+the Italy router's existing Tailscale connection.
+
+**Implemented:** Kotlin/native WebView TV APK with setup, normal VMN sign-in/TOTP and
+explicit Workspace selection. Bundled TV HTML/assets call the existing authorized APIs
+at that origin, so this client requires no server upgrade. Separate `/tv.html` build entry
+also supports browser review. Existing Places art, local Moon calculations, clock/weather
+timezone and provider/unit rules, read-only top-three Occurrences, minute/foreground
+refresh and failure clearing. Explicit weather load, scenery cycling, remote spatial
+focus, manual/opt-in five-minute silent illustrated fireplace with any-key exit and
+reduced-motion behavior. Native app strip/menu supports up to 12 user-selected pins with
+icons, movie-app launching and a YouTube Music/YouTube fallback shortcut. HOME category
+registration permits selection only where firmware supports it; no Amazon Home bypass.
+Bundled offline demo uses fictional tasks/weather and makes no API requests.
+
+**Checks:** production web build, web typecheck, changed-file ESLint and diff checks;
+three focused Vitest files (11 tests); headless Chromium interactions/layouts against the
+exact embedded assets (1920×1080, 1280×720, 960×540 and 320px), focus, scenery,
+fireplace/idle/reduced motion, demo isolation, escaped content, weather-off, Moon-disabled
+and revoked-access negatives. Android debug build, lint and two JVM origin-security tests
+passed. Nonfatal Android lint warnings cover the TV banner/orientation and native string
+localization; existing web large-chunk warnings remain. Official Gradle distribution
+checksum pinned, Android dependencies locked, build/install/extension documentation added.
+Screenshots are fictional local checks under ignored `.var/tv-checks`.
+
+**Security surface changed: YES**, native presentation/storage/app-launch boundary;
+reviewed in security.md's TV section. No JavaScript bridge, token type, CORS relaxation,
+server route, Workspace permission, geolocation, provider, media control or external
+processing was added. No live credentials were used.
+
+**Remaining/limits:** physical Fire TV remote/sign-in/router/app launches/YouTube audio,
+sleep and default Home support; device pairing, persistent scene/layout preferences,
+in-dashboard music controls, additional panel modules and production signing/release.
+YouTube shortcut launches the installed app; it does not promise autoplay or playback
+control. Native shortcuts appear only in the APK, not in the browser visual preview.
+No release, push or live deployment. Owner release count stays 81; next remains 82.
+
+
+### 51.1 — GitHub Actions test APK (owner request 2026-12-09)
+
+**Implemented:** Dedicated `androidtv.yml` push/manual workflow validates the web TV
+client and embedded asset graph, then builds/lints/tests Android, checks APK signature
+and ZIP integrity, writes a SHA-256 checksum and uploads a 14-day test artifact. Check
+reports/screenshots have seven-day retention. Read-only token, immutable action pins,
+no checkout credentials, live credentials, production signing/release or deployment.
+Fresh runner debug keys mean APK updates can require uninstall/reinstall; documented.
+Existing server/image CI remains independent. New action release pins were resolved
+through their upstream GitHub repositories. Source/client changes are prepared for a
+feature branch and draft PR; the first hosted run is the final verification gate.
+**Security surface changed:** CI artifact supply chain only; existing native controls
+remain. Local workflow/static checks and the hosted outcome are recorded below.
+
+
+**51.1 Hosted verification:** Pushed `feat/androidtv-dashboard` and opened draft PR
+[#146](https://github.com/crimsonclyde/vergissmeinnicht/pull/146). Local full-repository
+lint, YAML parsing/read-only-token checks, action release-commit verification and diff
+checks passed. GitHub **Android TV test APK** run
+[48427406504](https://github.com/crimsonclyde/vergissmeinnicht/actions/runs/48427406504)
+passed for source `1fa2d2c2c34770bcad954604b2f81ed414cd6625`, including browser checks,
+Android build/lint/unit tests, signature/integrity checks and upload. Test artifact
+`vmn-tv-test-2-1` (id 16344044844, expires 2026-12-23) contains the APK/checksum/setup notes;
+check artifact `vmn-tv-checks-2-1` (id 16346372145) expires 2026-12-16. The download is flat.
+Generated Android files are excluded from repository lint. Earlier runs were superseded
+by this final source commit. This verification follow-up changes documentation only.
+
+The separate production-container CI scan remains a merge blocker: both architecture
+jobs failed the Trivy high-severity gate. The amd64 log reports ten HIGH Debian-package
+findings, including util-linux CVE-2026-53613 (fixed package 2.38.1-5+deb12u4) and glibc
+CVE-2026-136270 (fixed package 2.36-9+deb12u15). This task changes no Dockerfile/base image
+or production runtime packages; the APK workflow itself is green. Keep the PR draft
+pending the normal production security follow-up and physical TV checks. No merge,
+release or live deployment was performed. Owner release count remains 81, next 82.
+
+
+### 51.2 — Fire TV Home, visual app shortcuts and last Workspace (2026-12-10)
+
+**Implemented:** Native **Use VMN as Home** opens the platform's Home choice. The
+separate Fire TV opt-in redirects Amazon Home through a locally approved Accessibility
+service. **+ Apps** opens a remote-operated artwork grid, with the same TV banners or
+fallback icons in the dashboard strip. Existing package-ID pins still work, including
+removal, the 12-pin limit and the built-in YouTube shortcut. After successful session
+and membership reads, the dashboard restores the current account's last Workspace for
+the server. **Change Workspace** remains available.
+
+**Checks:** production web build, packaged dashboard browser checks including account
+switching and revoked Workspace membership, web typecheck, lint, and 11 focused Vitest
+tests passed. The Android debug APK assembled and its signature verified. Android lint
+and JVM tests passed. On the AFTCUD6595 Fire TV, ADB remote key events navigated the
+artwork picker and pressing Home opened VMN with its redirect enabled. Turning it off
+removed the service. An ARTE banner pin survived a restart. Tests used a side-by-side
+preview with fictional dashboard data and restored the existing launcher settings.
+
+**Security surface changed:** yes, local Accessibility opt-in and local Workspace
+preference. See the [TV security checks](security.md#tv-home-visual-pins-and-workspace-restoration-512-2026-12-10).
+The system Home picker and real-account sign-in/reopen still need manual device checks.
+Hosted and local debug signing keys differ, so the existing installation and its data
+were preserved alongside the preview. Owner release count stays 81; next remains 82.
+
+**Home/Back follow-up (2026-12-10):** The redirect marks the launch as Home. In that
+mode Back at the connection screen opens VMN's menu; a second Back returns to setup.
+Android build, lint, JVM tests and APK signature verification passed. On the Fire TV,
+Home from TV Launcher opened VMN Preview, and screenshots verified both Back steps.
+VMN Preview's redirect was left active in place of TV Launcher's override.
+
+
+### 51.3 — Direct TV launch, session restoration and phone pairing (2026-12-10)
+
+**Implemented:** TV opens the configured VMN server directly and persists the normal
+WebView session. Connection failures offer retry while preserving the session. VMN
+restores the account's last Workspace on restart while authorization is valid. The
+owner approved first-time or expired sign-in using a short TV code from a signed-in
+phone or laptop. Pairing is optional and available when the server supports it; older
+servers still open the password form. The browser approval page is `/tv-pairing`.
+
+**Checks:** production web build and packaged TV scenario suites covered offline
+connection handling, password/code sign-in, session and Workspace restoration, and
+account/membership isolation. Auth, TOTP, route-security, pairing and browser route
+checks passed. An isolated server with two browser contexts verified the actual
+approval page, fresh TV cookie and reload into the last Workspace. Android build,
+unit tests, lint and APK signature verification passed. The direct-launch preview
+opened the live sign-in screen on the physical Fire TV; the live account remains
+owner-operated.
+
+**Security surface changed:** yes, bounded short-lived pairing proofs and authenticated
+browser approval. [TV sign-in security](security.md#tv-sign-in-by-code-513-2026-12-10)
+records origin, session, MFA, expiration, logging and rate-limit checks. Code sign-in
+requires updating the VMN server; there is no migration or production deployment in
+this change. Owner release count stays 81; next remains 82.
+
+
+### Release plan — v0.19.0 · Open horizon (owner milestone 82, 2026-12-10)
+
+Prepare the TV dashboard and server pairing changes through draft PR #146, including
+the Debian runtime fixes for CVE-2026-136270 and CVE-2026-53613. Verify the patched
+image and native build and scan gates before merging and tagging. The release workflow
+waits for CI on the exact main commit, builds, scans and signs both native images, then checks the exact published index
+against populated 0.18.0, 0.17.3, 0.17.2 and 0.10.1-beta.0 predecessors. The Unraid
+template points at `0.19.0`. No database migration. See [release notes](../releases/0.19.0.md).
+The owner count advances to 82 after publication. Live deployment is separate.
+
+**Candidate checks:** local Docker smoke and a populated 0.18.0 upgrade passed. The
+patched image reported zero fixable HIGH/CRITICAL findings, and both PR native
+image jobs passed. The full local suite passed with pinned OCR data (1,991 tests).
+The first hosted browser run exposed a hard-coded `index-…js` update fixture after
+the app became a multi-entry build. The fixture now replaces the module script
+actually loaded, preserving the offline-write and reload assertions.

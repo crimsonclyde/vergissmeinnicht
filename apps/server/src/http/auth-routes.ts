@@ -3,9 +3,8 @@ import {
   beginMfaChallenge,
   completeMfaChallenge,
   requiresSecondFactor,
-  type SecondFactorMethod,
 } from '@vergissmeinnicht/application';
-import { MFA_CHALLENGE_TTL_MS, normalizeEmail, type NormalizedEmail, type User, type UserId } from '@vergissmeinnicht/domain';
+import { MFA_CHALLENGE_TTL_MS, normalizeEmail, type NormalizedEmail, type UserId } from '@vergissmeinnicht/domain';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { AppServices } from '../composition.ts';
@@ -17,26 +16,17 @@ import {
   endSession,
   forwardCookies,
   issueSession,
+  recordLogin,
   sessionUser,
   readChallengeCookie,
   setChallengeCookie,
 } from './session.ts';
+import { tvSignInRoutes } from './tv-sign-in-routes.ts';
 
 const mfaBody = z.union([
   z.strictObject({ code: z.string().max(32) }),
   z.strictObject({ recoveryCode: z.string().max(64) }),
 ]);
-
-function recordLogin(services: AppServices, user: User, sessionId: string, method: 'password' | SecondFactorMethod) {
-  services.securityEvents.record({
-    type: 'LOGIN_SUCCEEDED',
-    actor: { kind: 'user', userId: user.id, displayName: user.displayName },
-    subjectType: 'user',
-    subjectId: user.id,
-    occurredAt: new Date(),
-    metadata: { sessionId, method },
-  });
-}
 
 const signInBody = z.strictObject({
   email: z.string().max(320),
@@ -201,4 +191,5 @@ export async function authRoutes(app: FastifyInstance, { services }: { services:
     if (principal === undefined) return reply.code(401).send({ error: 'unauthenticated' });
     return { user: await sessionUser(services, principal.user) };
   });
+  await app.register(tvSignInRoutes, { prefix: '/tv-pairing', services });
 }

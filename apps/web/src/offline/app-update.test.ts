@@ -7,6 +7,7 @@ describe('a new version of the app (17.5)', () => {
   it('is noticed when the server’s page loads another main script', () => {
     expect(shellScript(page('/assets/index-Cck915-r.js'))).toBe('/assets/index-Cck915-r.js');
     expect(isNewerShell('/assets/index-Cck915-r.js', page('/assets/index-NEW00000.js'))).toBe(true);
+    expect(isNewerShell('/assets/index-Cck915-r.js', page('/assets/app-NEW00000.js'))).toBe(true);
     expect(isNewerShell('/assets/index-Cck915-r.js', page('/assets/index-Cck915-r.js'))).toBe(false);
     // Not this app's page (a proxy error, a login page), or no running build to compare (development): nothing to say.
     expect(isNewerShell('/assets/index-Cck915-r.js', '<html><body>502 Bad Gateway</body></html>')).toBe(false);

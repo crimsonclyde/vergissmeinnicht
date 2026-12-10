@@ -16,6 +16,9 @@ const PUBLIC_ROUTES = [
   'GET /api/about',
   'POST /api/auth/sign-in',
   'POST /api/auth/mfa', // needs the short-lived challenge cookie from the password step
+  'GET /api/auth/tv-pairing/status', // availability only
+  'POST /api/auth/tv-pairing/start', // bounded anonymous requests
+  'POST /api/auth/tv-pairing/claim', // high-entropy device code and an authenticated browser's approval
   'POST /api/auth/sign-out', // ends a session if there is one
   'POST /api/invitations/resolve', // token in the body
   'POST /api/invitations/accept',

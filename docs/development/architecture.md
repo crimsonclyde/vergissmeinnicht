@@ -1118,3 +1118,24 @@ Ordinary admin use has separate Ask VMN / External assistants sections. Existing
 approvals, automatic AI safety backups, diagnostic reports and tunnel setup remain under the latter.
 Workspace settings → Plugins exposes the explicit admin AI opt-in. The existing Recipe page
 accepts `?recipe=<verified id>` through its ordinary authorized detail API.
+
+
+## TV client — Open horizon (2026-12-09)
+
+`clients/androidtv` is a Kotlin/platform-WebView Android TV/Fire TV presentation client.
+It remains in the monorepo. The separately built `apps/web/tv.html` entry reuses the
+existing sign-in/TOTP, typed API client, SunCalc and Places art; it does not change the
+main application's router or authorization boundary. The APK embeds only the TV asset
+graph. WebView serves those immutable assets at the configured HTTPS VMN origin and
+passes same-origin `/api/` requests to the existing server with normal browser cookies
+and Origin/CSRF behavior. This works with the existing 0.18.0 server; it introduces no
+CORS exception, pairing token, native credential bridge or server endpoint.
+
+The native shell restricts origins, file/content access, TLS, backups and app actions.
+Installed-app discovery/pins and YouTube Music/YouTube launching live in the native
+strip/menu; there is no JavaScript bridge. HOME registration is optional OS integration,
+not an Amazon Home override. TV panels are read only. Scenery and ambient motion are
+bundled and do not infer device location. Public demo mode has fictional data and no
+API requests. Future panels should keep presentation, authorized reads and native app
+actions separate; no remote widget execution or generic plugin engine is introduced.
+See `clients/androidtv/README.md` for build, installation, checks and device limitations.

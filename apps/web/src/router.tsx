@@ -112,6 +112,7 @@ export type Route =
   | { readonly page: 'bring'; readonly workspaceId: string }
   | { readonly page: 'journal'; readonly workspaceId: string; readonly creating?: boolean;readonly entryId?:string }
   | { readonly page: 'home' }
+  | { readonly page: 'tv-pairing' }
   | { readonly page: 'invite'; readonly token: string }
   | { readonly page: 'recover'; readonly token: string }
   | { readonly page: 'knot'; readonly token: string }
@@ -168,6 +169,7 @@ export function parseRoute(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '') || '/';
   let match: RegExpExecArray | null;
   if (path === '/') return { page: 'home' };
+  if (path === '/tv-pairing') return { page: 'tv-pairing' };
   if (path === '/clock' || path === '/weather') return { page: path === '/clock' ? 'clock' : 'weather' };
   if ((match = new RegExp(`^/invite/${TOKEN}$`).exec(path))) return { page: 'invite', token: match[1] ?? '' };
   if ((match = new RegExp(`^/recover/${TOKEN}$`).exec(path))) return { page: 'recover', token: match[1] ?? '' };
@@ -240,6 +242,7 @@ export function parseRoute(pathname: string): Route {
 }
 
 export const paths = {
+  tvPairing: () => '/tv-pairing',
   clock: () => '/clock',
   weather: () => '/weather',
   home: (workspaceId: string) => `/w/${workspaceId}`,

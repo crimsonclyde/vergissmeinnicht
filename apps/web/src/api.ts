@@ -12,6 +12,13 @@ import { offlineStore } from './offline/store.ts';
 export { PROCEDURE_ICONS, REASON_POLICIES, WORKSPACE_ROLES } from '@vergissmeinnicht/domain';
 export type { ProcedureIcon, ReasonPolicy, RunState, StepState, WorkspaceRole } from '@vergissmeinnicht/domain';
 
+export interface TvPairing {
+  readonly deviceCode: string;
+  readonly userCode: string;
+  readonly expiresInSeconds: number;
+  readonly pollIntervalSeconds: number;
+}
+
 export interface CurrentUser {
   readonly id: string;
   readonly email: string;
@@ -1454,6 +1461,10 @@ export const api = {
   signIn: (email: string, password: string) =>
     request<{ user: CurrentUser } | { mfaRequired: true }>('POST', '/auth/sign-in', { email, password }),
   completeMfa: async (factor: SecondFactor) => (await request<{ user: CurrentUser }>('POST', '/auth/mfa', factor)).user,
+  tvPairingAvailable: async (signal: AbortSignal) => (await request<{ available: boolean }>('GET', '/auth/tv-pairing/status', undefined, { signal })).available,
+  startTvPairing: (signal: AbortSignal) => request<TvPairing>('POST', '/auth/tv-pairing/start', {}, { signal }),
+  approveTvPairing: (userCode: string) => request<undefined>('POST', '/auth/tv-pairing/approve', { userCode }),
+  claimTvPairing: (deviceCode: string, signal: AbortSignal) => request<{ status: 'pending' } | { status: 'signed_in'; user: CurrentUser }>('POST', '/auth/tv-pairing/claim', { deviceCode }, { signal }),
   mfaStatus: () => request<MfaStatus>('GET', '/account/mfa'),
   myWeather: (workspaceId?: string) => request<MyWeather>('GET', `/account/weather${workspaceId === undefined ? '' : `?workspaceId=${encodeURIComponent(workspaceId)}`}`),
   workspaceLocation: async (workspaceId: string) => (await request<{ location: WeatherLocation | null }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/location`)).location,

@@ -9,6 +9,7 @@ export default defineConfig({
     // Keep bundled editor fonts compatible with the existing self-only production font CSP.
     assetsInlineLimit: filePath => /\.(woff2?|ttf|otf)$/i.test(filePath) ? false : undefined,
     rolldownOptions: {
+      input: { app: 'index.html', tv: 'tv.html' },
       output: {
         // The icon catalogue (Tabler artwork the registry imports, the generated labels and search words,
         // the drawn icons) in its own chunk: it changes rarely, so browsers keep it cached across app updates.

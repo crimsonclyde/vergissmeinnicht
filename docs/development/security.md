@@ -2671,3 +2671,137 @@ Required checks (mock provider only in automated tests):
 
 Live OpenAI billing/key permission, actual Italian/oven answer quality, physical iPad/iOS keyboard
 and a real screen reader remain manual deployment checks. No live provider success is claimed.
+
+
+## Security check: TV dashboard and native launcher (2026-12-09)
+
+**Threat surface:** New sideloaded Android WebView client with a configured server
+origin, cookie-authenticated dashboard reads, local app pins and explicit app launching.
+Shared-screen privacy and local device access are relevant. The existing server remains
+authoritative; router/Tailscale connectivity does not replace authentication.
+
+**Controls added:** HTTPS origin validation rejects credentials, paths, query strings,
+fragments, invalid ports and non-HTTPS schemes. Exact scheme/host/effective-port matching
+is used for navigation and intercepted requests. Only same-origin `/api/` traffic reaches
+the server; APK-owned TV HTML/assets are served locally with a self-only CSP and no-store.
+Other resources/origins are refused. No JavaScript bridge, intent-URL handling, remote
+widget code, external window, file/content access, mixed content, third-party cookie,
+WebView debugging, device location or media permission is enabled. TLS errors use the
+platform fail-closed behavior; no override exists. Backup/device-transfer exclusion is
+explicit. The public fictional demo serves bundled assets and performs no API reads.
+
+**Secrets/data involved:** Existing Secure/HttpOnly session cookies remain in the
+platform WebView's app-private store. The app does not extract cookies, store passwords,
+create a token type or keep Workspace snapshots offline. Normal Sign out calls the
+existing CSRF-protected endpoint. Native Forget removes local cookies/WebStorage only;
+it is not a claim of server-side session revocation. Origin changes clear local cookies
+and WebStorage. App pins contain package identifiers only. Local app launches require
+native user interaction and use installed launcher activities, never web-supplied intents.
+
+**Authorization review:** Shared SignIn includes existing TOTP. Workspace selection is
+explicit. Each refresh reads current Workspace/tool gates before the existing home,
+Moon and explicitly requested weather endpoints. The server rechecks membership and
+capabilities on each request. Failed reads clear the displayed snapshot; 401 returns to
+sign-in. Refresh runs each minute and on foreground visibility. Moon-disabled records
+are not queried/displayed after refresh. No task mutation or new server capability is
+added. Native shortcut actions are deliberately outside the web trust boundary.
+
+**Negative tests:** Android origin unit tests reject cleartext, credentials, malformed
+origins, misleading subdomains, differing ports and file/intent schemes. Headless checks
+against the exact bundled asset directory verify zero demo API calls, no missing assets,
+escaped hostile task titles, zero task writes, weather-off, Moon gate changes and cleared
+records after revoked Workspace access. Shared server policies were reused, not replaced.
+No device/emulator instrumentation test or real account/router sign-in is claimed.
+
+**Logging review:** No credential/header/cookie/content logging was added. Native error
+messages are generic. Browser fixtures and screenshots contain only fictional content.
+**Dependencies:** Pinned/checksummed Gradle wrapper, pinned AGP/Kotlin, locked resolved
+Android dependencies. Kotlin stdlib is the added runtime library; JUnit is test-only.
+No new web dependency or permission library. Android lint/build and two JVM security tests
+pass; this development build is not a complete Android vulnerability or store review.
+**Open risks:** Physical Fire OS navigation, TLS/router connectivity, installed app
+launches, audio continuation, sleep and Home selection need device validation. The
+artifact is debug-signed; production signing/publication is separate. A person controlling
+this shared TV can use its signed-in account; choose an appropriate Workspace/account.
+**Reviewed:** 2026-12-09. Security surface changed: YES (native client only).
+
+
+### TV test APK workflow (51.1, 2026-12-09)
+
+The dedicated push/manual workflow runs with `contents: read`, does not retain checkout
+credentials or use repository secrets, and uploads only the debug APK/checksum/setup
+notes (14 days) and bounded named check-report/fictional-screenshot directories (7 days).
+All actions are pinned to upstream release commit SHAs; the Gradle wrapper verifies its
+distribution checksum and Android dependencies remain locked. No production key, server
+credential, release publication or deployment is introduced. Hosted debug signing is
+ephemeral per run, so reinstall may be required across artifacts. The test job checks
+APK signing/integrity before upload. This does not claim release signing or a full
+Android vulnerability review. Source/push/hosted-run verification is recorded in 51.1.
+
+
+### TV Home, visual pins and Workspace restoration (51.2, 2026-12-10)
+
+The system Home choice uses the platform's user-consent flow. The optional Fire TV
+redirect requires both VMN opt-in and Android Accessibility approval. Android alone can
+bind the service. Its subscription is limited to window-state events from the Amazon
+launcher package, and only exact Home activity names trigger it. It requests neither
+window content nor key events, reads no event text, logs no events, and starts only the
+explicit local VMN activity. Turning the opt-in off also disables the bound service.
+App art is obtained from the OS for installed TV apps; native tiles keep package-only
+pins and launch through Android's installed-app intents on user action.
+
+The last Workspace is an opaque ID stored for the account in origin-local storage.
+Restoration follows authentication and a fresh membership listing. A missing membership
+returns to the picker; if access is revoked during use, failed API reads clear the
+dashboard as before. Sign out removes the current account's preference. Forgetting the
+device login or changing the origin clears the local WebView data. Existing server
+authorization and session expiry apply to each request.
+
+- [x] Verify only exact Amazon Home activities match the redirect and reject other
+  packages, Settings, missing identifiers and similar class names (Android JVM test).
+- [x] Restore only the current account's last Workspace, respect a changed selection,
+  and issue no detail requests for a removed Workspace (bundled dashboard browser check).
+
+
+### TV sign-in by code (51.3, 2026-12-10)
+
+The TV uses the previously configured HTTPS origin (the APK's existing VMN default on
+first launch) and lets WebView persist the normal session cookie after authenticated
+Workspace listing and when backgrounded. The app does not extract cookies, store a
+password, extend server session lifetime, or interpret a network failure as sign-out.
+
+The owner approved short-code pairing through an already authenticated phone or laptop.
+The signed-in browser must explicitly approve the code displayed on the owner's TV.
+The form identifies the approving account and warns against codes received from anyone
+else. A password-only TOTP challenge grants no approval. Approval and claim both use the
+origin guard. The server verifies the approving session still belongs to the account and
+has not expired or been revoked, including after creating the new session and before
+sending its cookie. Existing password, MFA, cookie policy and revocation rules apply.
+
+The approval code is eight random letters/digits (about 40 bits). A separate 256-bit
+device code authorizes polling and one-time redemption. Neither code goes in a URL,
+log, or persistent browser state. The server stores only digests and approval IDs for
+five minutes in a bounded in-process map (256 pending requests); restart expires them.
+The route applies persisted per-IP limits, plus a persisted per-account approval limit
+and five-second per-code polling. A successful claim consumes its request before
+session I/O and records a normal login with method `tv_pairing`. This process-local
+design requires approval and claim to reach the same VMN process. The standard
+single-process deployment needs no database migration or new configuration.
+
+- [x] Exercise origin mismatch, password-only TOTP challenge, invalid and expired
+  codes, early polling, wrong-device claims, approving-session sign-out, concurrent
+  redemption and replay. Assert only the successful TV receives a normal secure cookie.
+- [x] Verify in separate browser contexts that approving a displayed code signs in the
+  TV and reload restores its last Workspace. Check the packaged TV UI keeps password
+  sign-in available on older servers and hides sign-in if the server is unreachable.
+
+
+### Debian image maintenance (0.19.0, 2026-12-10)
+
+The image scan identified glibc **CVE-2026-136270** and util-linux **CVE-2026-53613**
+in ten installed Debian binary packages. The runtime build upgrades those installed
+packages from Debian's signed Bookworm security repositories and verifies package
+versions against the fixed floors (`2.36-9+deb12u15` and `2.38.1-5+deb12u4`, with the
+`1:` epoch for `bsdutils`).
+The HIGH/CRITICAL scan gate continues to run on both native architectures.
+[DLA-4975-1](https://security-tracker.debian.org/tracker/DLA-4975-1) · [DLA-4976-1](https://security-tracker.debian.org/tracker/DLA-4976-1)

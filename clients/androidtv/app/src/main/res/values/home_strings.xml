@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_settings">Use VMN as Home</string>
+    <string name="system_home_settings">Choose the system Home app</string>
+    <string name="enable_home_redirect">Enable Fire TV Home redirect</string>
+    <string name="disable_home_redirect">Turn off Fire TV Home redirect</string>
+    <string name="accessibility_settings">Open Accessibility settings</string>
+    <string name="home_redirect_label">VMN Home redirect</string>
+    <string name="home_redirect_description">Opens VMN when Amazon Home appears. It does not read screen content or remote key input.</string>
+    <string name="home_redirect_consent">Turn off any other Home override first. Then enable VMN Home redirect in Accessibility. If Fire TV hides that setting, use the APK setup notes.</string>
+    <string name="home_redirect_enabled">VMN Home redirect enabled</string>
+    <string name="home_redirect_waiting">VMN Home redirect needs Accessibility permission</string>
+    <string name="home_settings_unavailable">This TV did not open the requested settings. See the APK setup notes.</string>
+</resources>
