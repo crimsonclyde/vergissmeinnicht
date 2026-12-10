@@ -1912,6 +1912,9 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
   await expect(shopList.getByRole('listitem')).toHaveText([/Eggs/]);
   // A new version is deployed while a change made offline is still on its way: VMN says so, but offers
   // no reload until the change has been sent — then it does, and nothing is lost.
+  const runningEntry = await page.locator('script[type="module"][src^="/assets/"]').getAttribute('src');
+  if (runningEntry === null) throw new Error('Production app entry script is missing');
+  const scriptAttribute = `src="${runningEntry}"`;
   let sendReplay: () => void = () => undefined;
   const replayHeld = new Promise<void>((resolve) => (sendReplay = resolve));
   await page.route(
@@ -1925,7 +1928,9 @@ test('first server admin: bootstrap link, account creation, sign-in, Workspace c
     (url) => url.searchParams.has('vmn-version-check'),
     async (route) => {
       const response = await route.fetch();
-      await route.fulfill({ response, body: (await response.text()).replace(/\/assets\/index-[^"]+\.js/, '/assets/index-NEWVERSION.js') });
+      const shell = await response.text();
+      if (!shell.includes(scriptAttribute)) throw new Error('Version check did not serve the running app shell');
+      await route.fulfill({ response, body: shell.replace(scriptAttribute, 'src="/assets/update-check-fixture.js"') });
     },
   );
   await shop.setOffline(true);

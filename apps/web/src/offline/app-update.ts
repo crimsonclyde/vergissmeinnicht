@@ -1,7 +1,7 @@
 /**
  * Noticing that a newer version of the app was deployed (17.5). An open tab keeps running the code it
  * loaded until it reloads (owner's beta.6 finding); with changes waiting on the device it must never
- * reload by itself. The app's page names its main script by content hash (`/assets/index-<hash>.js`):
+ * reload by itself. The app's page names its main script by content hash (`/assets/<entry>-<hash>.js`):
  * when the server's current page names another one, a new version is available.
  */
 
