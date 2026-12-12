@@ -2747,6 +2747,9 @@ bind the service. Its subscription is limited to window-state events from the Am
 launcher package, and only exact Home activity names trigger it. It requests neither
 window content nor key events, reads no event text, logs no events, and starts only the
 explicit local VMN activity. Turning the opt-in off also disables the bound service.
+The dashboard Settings button opens that same native consent flow through a
+token-checked, same-origin main-frame action. The WebView cannot grant system
+permission or toggle the service directly.
 App art is obtained from the OS for installed TV apps; native tiles keep package-only
 pins and launch through Android's installed-app intents on user action.
 
@@ -2794,3 +2797,100 @@ single-process deployment needs no database migration or new configuration.
 - [x] Verify in separate browser contexts that approving a displayed code signs in the
   TV and reload restores its last Workspace. Check the packaged TV UI keeps password
   sign-in available on older servers and hides sign-in if the server is unreachable.
+
+### TV offline location, read-only pages and bundled screensaver media (51.4, 2026-12-11)
+
+The offline dashboard keeps one last verified Workspace location and one short-lived
+public forecast on the device. It never writes Tasks, Calendar events or Daily Planet
+editions into offline storage. The location carries a label, coordinates rounded to two
+decimals, and timezone. Changing Workspace, switching accounts, signing out or detecting
+lost Workspace access clears the location and public reading. Forgetting the device and
+changing origin clear the WebView store. Appearance preferences are scoped to the VMN origin,
+account and Workspace. The device keeps the last theme and scene for its offline dashboard.
+
+The APK serves the weather request at a fixed, same-origin local path. It accepts a GET
+with one bounded rounded latitude and longitude and uses a fixed HTTPS Open-Meteo endpoint.
+The native HTTP client does not copy WebView headers, cookies, origin, referrer, Workspace
+identifiers, location name or VMN credentials. It rejects redirects, bounds response
+size and applies connect/read timeouts. VMN origin restrictions and TLS validation apply
+as before. Public forecasts are labelled and kept for up to three hours for offline use.
+
+The Daily Planet and Calendar use existing authenticated GETs and authorized tool settings.
+The app shows published editions only. It displays article text as React text and does not
+open arbitrary article URLs or load remote imagery. The native Apps path is an exact
+same-origin main-frame navigation to a local page. Launch decisions remain in native UI
+and are restricted to user-selected installed apps. Channel keys are fixed local events.
+
+Screen clips are packaged MP4 assets with restricted filenames. The request handler
+opens them through the APK asset manager and bounds single byte ranges, including suffix
+ranges, without loading the complete clip into memory. Ambient playback starts muted and
+manual sound is governed by the TV's local setting. No new VMN server route, permission or
+third-party credential is introduced.
+
+### TV Ambient Mode and private media (51.5, 2026-12-11)
+
+The signed APK dashboard uses exact local Ambient action and resource paths with a
+per-WebView random capability. The shell receives it in a fragment, the shell's
+referrer policy is no-referrer, and the WebView blocks external origins and framed
+documents. State and thumbnail reads omit credentials or are intercepted locally.
+The action path accepts only same-origin main-frame navigation with the capability.
+There is no JavaScript interface, exported import activity, server route, Workspace
+permission, or broad storage permission.
+
+A build-configured HTTPS endpoint supplies a bounded, versioned data catalogue.
+After structure validation, the app atomically replaces its saved copy. Downloads
+use direct HTTPS and the platform TLS certificate and hostname checks, reject
+redirects and credentials in URLs, require public DNS answers, and check the
+connected peer before wrapping the connection in TLS. Native requests use a fixed
+user agent and do not forward VMN cookies, referrers or Workspace data. The app
+treats media sources and artist fields as display text. A configured catalogue origin
+controls which assets and declared checksums the app sees. HTTPS verifies the
+origin, and SHA-256 verifies that an asset matches the catalogue.
+
+Transfers are bounded by byte caps, space checks and timeouts. App-generated storage
+paths stay in a private no-backup directory. Downloads verify size, SHA-256, media
+container and codec before atomic installation. Image dimensions and formats are
+checked before re-encoding thumbnails. Personal imports use a one-file Android
+read grant or direct HTTPS GET. The selected URL is not persisted, and personal media
+never enters the VMN backend. Existing explicit transfers are independent of the
+local player, which uses file paths and suppresses dashboard/weather refresh.
+Lost or corrupt media falls back to a bundled still.
+
+- [x] JVM cases reject duplicate IDs, unsafe metadata, incompatible formats,
+  private hosts, size or digest mismatches, failed disk preflight, and short
+  or cancelled transfers. Restart tests keep the current verified install and
+  remove interrupted staging.
+- [x] Packaged dashboard checks exercise the picker with an intercepted native
+  library, confirm credential-free state requests, navigate by remote keys, and
+  cover download cancellation, cached Discover and a missing picker.
+- [ ] Verify the actual WebView action gate and Android provider behavior, and test
+  native TLS, full-loop playback and long-duration UHD decoding on hardware.
+
+### TV Apps and News reader (51.6, 2026-12-11)
+
+The shared Apps page reads installed pin labels and fixed-size PNG artwork through
+the existing per-WebView capability. State and art are exact same-origin local
+GET paths. The native action path requires a same-origin main-frame navigation
+and the current capability. Opening or managing a pin rechecks it against the TV's
+saved pins and current Leanback app inventory. The Music shortcut uses fixed
+known packages. The installed-app chooser and pin mutation remain native. No
+installed-app list, package artwork or launch target goes to the VMN backend.
+
+The News reader displays the current Workspace's published edition from the
+existing authorized API. Gazette text stays text. The reader does not load source
+images, open edition links, persist edition contents or query third-party sites.
+The startup screen does not display Workspace content before the session and
+active Workspace have been resolved. Weather retains the existing fetch policy.
+
+- Packaged dashboard checks verify nonce-bearing local Apps requests, omitted
+  credentials on state reads, bounded mocked pin actions and fallback focus.
+- The reader checks cover published-edition visibility, return focus and the
+  existing Workspace authorization and offline gates.
+
+#### TV Home tools (51.9, 2026-12-11)
+
+The Reminders view derives its groups from the existing authorized Home response
+when the Workspace enables Reminders. The list lives in memory and clears with
+the online snapshot as the Workspace or access changes. The expanded public
+forecast uses the same fixed provider and rounded coordinates with five daily
+summaries. The cache keeps the existing location scope and three-hour lifetime.

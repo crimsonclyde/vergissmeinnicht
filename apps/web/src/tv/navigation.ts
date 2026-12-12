@@ -16,8 +16,9 @@ export function nextTarget(current: DOMRect, candidates: readonly DOMRect[], key
 
 export function remoteNavigation(event: KeyboardEvent): void {
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
-  if (document.activeElement?.matches('input, textarea, select')) return;
-  const controls = Array.from(document.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input, select')).filter(el => el.getClientRects().length > 0);
+  if (document.activeElement?.matches('textarea') || ['ArrowLeft', 'ArrowRight'].includes(event.key) && document.activeElement?.matches('input')) return;
+  const scope = document.querySelector('dialog[open]') ?? document;
+  const controls = Array.from(scope.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input, select, summary, [tabindex="0"]')).filter(el => el.getClientRects().length > 0);
   const active = document.activeElement as HTMLElement | null;
   if (active === null || !controls.includes(active)) { controls[0]?.focus(); event.preventDefault(); return; }
   const others = controls.filter(el => el !== active);

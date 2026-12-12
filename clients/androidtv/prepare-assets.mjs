@@ -27,5 +27,6 @@ while (pending.length > 0) {
     try { await access(resolve(source, absolute)); pending.push(absolute); } catch { /* Not a build artifact. */ }
   }
 }
+await cp(resolve(source, 'tv-media'), resolve(destination, 'tv-media'), { recursive: true });
 await cp(resolve(directory, '../../LICENSE'), resolve(destination, 'LICENSE.txt'));
 console.log(`Prepared ${visited.size} TV assets.`);

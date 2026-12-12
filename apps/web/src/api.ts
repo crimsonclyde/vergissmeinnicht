@@ -697,7 +697,7 @@ const announce = (name: string, detail?: unknown) => {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(name, { detail }));
 };
 
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, options: { signal?: AbortSignal } = {}): Promise<T> {
+async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, options: { signal?: AbortSignal | undefined } = {}): Promise<T> {
   const owner = savedReadOwner;
   if (method === 'GET' && owner !== null && isSavedRead(path)) {
     return readWithCopy(
@@ -718,13 +718,13 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, 
   return send<T>(method, path, body, options);
 }
 
-async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown, options: { signal?: AbortSignal } = {}): Promise<T> {
+async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown, options: { signal?: AbortSignal | undefined } = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
     headers: body === undefined ? {} : { 'content-type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    ...options,
+    signal: options.signal ?? null,
   });
   if (!response.ok) {
     const { error, ...details } = (await response.json().catch(() => ({}))) as { error?: string } & Record<string, unknown>;
@@ -1357,7 +1357,7 @@ export const api = {
   bringStatus: (workspaceId: string, item: Pick<BringView, 'id' | 'revision'>, status: BringStatus) => request<{ item: BringView }>('POST', bringPath(workspaceId, `/${item.id}/status`), { status, expectedRevision: item.revision }).then(r => r.item),
   bringDelete: (workspaceId: string, item: BringView, restore = false) => request<{ item: BringView }>('POST', bringPath(workspaceId, `/${item.id}/${restore ? 'restore' : 'delete'}`), { expectedRevision: item.revision }).then(r => r.item),
   // The Daily Planet (43).
-  gazetteToday: (workspaceId: string) => request<GazetteTodayView>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/gazette/today`),
+  gazetteToday: (workspaceId: string, signal?: AbortSignal) => request<GazetteTodayView>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/gazette/today`, undefined, { signal }),
   gazetteHeader: (workspaceId: string) => request<GazetteHeaderView>('GET', gazetteHeaderPath(workspaceId)),
   saveGazetteHeader: (workspaceId: string, settings: GazetteHeaderSettings, expectedRevision: number) => request<GazetteHeaderView>('POST', gazetteHeaderPath(workspaceId), { settings, expectedRevision }),
   uploadGazetteHeader: (workspaceId: string, file: File, revision: number, replace?: string) =>
@@ -1376,13 +1376,13 @@ export const api = {
   updateGazetteWatchItem: (workspaceId: string, id: string, item: GazetteWatchFields, expectedRevision: number) => request<{ item: GazetteWatchItemView }>('POST', `/workspaces/${encodeURIComponent(workspaceId)}/gazette/watchlist/${encodeURIComponent(id)}`, { item, expectedRevision }).then(result => result.item),
   recordGazettePrice: (workspaceId: string, itemId: string, price: number, source: string, url: string | null, shipping: number | null = null) => request<{ recorded: number }>('POST', `/workspaces/${encodeURIComponent(workspaceId)}/gazette/watchlist/prices`, { observations: [{ itemId, price, verified: true, checkedAt: new Date().toISOString(), source, url, shipping, vatIncluded: true }] }),
   gazetteEditions: (workspaceId: string) => request<{ today: string; editions: GazetteEditionSummaryView[] }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/gazette/editions`),
-  gazetteEdition: (workspaceId: string, date: string) => request<{ edition: GazetteEditionView }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/gazette/editions/${encodeURIComponent(date)}`).then(result => result.edition),
+  gazetteEdition: (workspaceId: string, date: string, signal?: AbortSignal) => request<{ edition: GazetteEditionView }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/gazette/editions/${encodeURIComponent(date)}`, undefined, { signal }).then(result => result.edition),
   recipes: (workspaceId:string,q='',archived=false,offset=0,filter:{categories?:readonly string[];sort?:string}={})=>request<{recipes:RecipeView[];more:boolean}>('GET',`/workspaces/${encodeURIComponent(workspaceId)}/recipes?${new URLSearchParams({q,archived:String(archived),offset:String(offset),...(filter.categories?.length?{categories:filter.categories.join(',')}:{}),...(filter.sort?{sort:filter.sort}:{})})}`),
   recipe: (workspaceId:string,id:string)=>request<{recipe:RecipeView}>('GET',`/workspaces/${encodeURIComponent(workspaceId)}/recipes/${encodeURIComponent(id)}`).then(result=>result.recipe),
   saveRecipe: (workspaceId:string,id:string|undefined,content:import('@vergissmeinnicht/domain').RecipeContent,expectedRevision:number,archived:boolean)=>request<{recipe:RecipeView}>('POST',`/workspaces/${encodeURIComponent(workspaceId)}/recipes${id?'/'+encodeURIComponent(id):''}`,{content,expectedRevision,archived}).then(result=>result.recipe),
   recipeShopping:(workspaceId:string,id:string,input:import('@vergissmeinnicht/domain').RecipeTransfer)=>request<{itemIds:string[];duplicate:boolean}>('POST',`/workspaces/${encodeURIComponent(workspaceId)}/recipes/${encodeURIComponent(id)}/shopping`,input),
   personalProgress: () => request<{points:number}>('GET', '/account/progress'),
-  moon: (workspaceId: string) => request<{ location: import('@vergissmeinnicht/domain').WeatherLocation | null }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/moon`),
+  moon: (workspaceId: string, signal?: AbortSignal) => request<{ location: import('@vergissmeinnicht/domain').WeatherLocation | null }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/moon`, undefined, { signal }),
   regenerateAttachment:(workspaceId:string|undefined,id:string)=>request('POST',`${journalPath(workspaceId)}/attachments/${encodeURIComponent(id)}/regenerate`,{}),
   attachments: (workspaceId?:string)=>request<{attachments:AttachmentView[]}>('GET',`${journalPath(workspaceId)}/attachments`),
   attachmentUsage: (workspaceId?:string)=>request<{usage:import('@vergissmeinnicht/domain').AttachmentUsage;policy:import('@vergissmeinnicht/domain').AttachmentPolicy}>('GET',`${journalPath(workspaceId)}/attachments/usage`),
@@ -1449,9 +1449,9 @@ export const api = {
   confirmTelegramPairing: async () => (await request<{ settings: NotificationSettings }>('POST', '/account/notifications/telegram/confirm')).settings,
   cancelTelegramPairing: async () => (await request<{ settings: NotificationSettings }>('POST', '/account/notifications/telegram/cancel')).settings,
   disconnectTelegram: async () => (await request<{ settings: NotificationSettings }>('POST', '/account/notifications/telegram/disconnect')).settings,
-  currentUser: async (): Promise<CurrentUser | null> => {
+  currentUser: async (signal?: AbortSignal): Promise<CurrentUser | null> => {
     try {
-      return (await request<{ user: CurrentUser }>('GET', '/auth/session')).user;
+      return (await request<{ user: CurrentUser }>('GET', '/auth/session', undefined, { signal })).user;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return null;
       throw error;
@@ -1474,11 +1474,11 @@ export const api = {
   searchPlaces: async (text: string, language: string) => (await request<{ places: PlaceResult[] }>('GET', `/account/weather/places?q=${encodeURIComponent(text)}&lang=${encodeURIComponent(language)}`)).places,
   weatherModels: async (location: WeatherLocation) => (await request<{ models: ModelChoice[] }>('POST', '/account/weather/models', { location })).models,
   /** `days`: Today asks for 2; the Weather page for everything the provider offers. */
-  myForecast: (days?: number, workspaceId?: string) => {
+  myForecast: (days?: number, workspaceId?: string, signal?: AbortSignal) => {
     const query = new URLSearchParams();
     if (days !== undefined) query.set('days', String(days));
     if (workspaceId !== undefined) query.set('workspaceId', workspaceId);
-    return request<MyForecast>('GET', `/account/weather/forecast?${query.toString()}`);
+    return request<MyForecast>('GET', `/account/weather/forecast?${query.toString()}`, undefined, { signal });
   },
   workspaceBackups: async (workspaceId: string) => (await request<{ jobs: BackupJob[] }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/backups`)).jobs,
   createWorkspaceBackup: async (workspaceId: string) => (await request<{ job: BackupJob }>('POST', `/workspaces/${encodeURIComponent(workspaceId)}/backups`, {})).job,
@@ -1571,20 +1571,20 @@ export const api = {
       `/admin/accounts/${encodeURIComponent(userId)}/status`,
       input,
     ),
-  workspaces: async () => (await request<{ workspaces: WorkspaceSummary[] }>('GET', '/workspaces')).workspaces,
+  workspaces: async (signal?: AbortSignal) => (await request<{ workspaces: WorkspaceSummary[] }>('GET', '/workspaces', undefined, { signal })).workspaces,
   createWorkspace: async (name: string) =>
     (await request<{ workspace: WorkspaceSummary }>('POST', '/workspaces', { name })).workspace,
-  workspace: (id: string) =>
-    request<{ workspace: WorkspaceSummary; capabilities: string[]; tools: string[]; toolsRevision: number }>('GET', `/workspaces/${encodeURIComponent(id)}`),
+  workspace: (id: string, signal?: AbortSignal) =>
+    request<{ workspace: WorkspaceSummary; capabilities: string[]; tools: string[]; toolsRevision: number }>('GET', `/workspaces/${encodeURIComponent(id)}`, undefined, { signal }),
   renameWorkspace: (id: string, name: string) =>
     request<undefined>('POST', `/workspaces/${encodeURIComponent(id)}/rename`, { name }),
   procedures: async (workspaceId: string) =>
     (await request<{ procedures: ProcedureCard[] }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/procedures`)).procedures,
   /** `recentSince`: where the Recently completed window starts (19.1–19.2); the server holds it to at most 8 days back. */
-  home: (workspaceId: string, filter: 'ALL' | 'MINE' | 'SHARED' = 'ALL', recentSince?: Date) =>
-    request<HomeOverview>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/home?filter=${filter}${recentSince === undefined ? '' : `&recentSince=${encodeURIComponent(recentSince.toISOString())}`}`),
-  calendar: (workspaceId: string, from: string, to: string) =>
-    request<CalendarRange>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  home: (workspaceId: string, filter: 'ALL' | 'MINE' | 'SHARED' = 'ALL', recentSince?: Date, signal?: AbortSignal) =>
+    request<HomeOverview>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/home?filter=${filter}${recentSince === undefined ? '' : `&recentSince=${encodeURIComponent(recentSince.toISOString())}`}`, undefined, { signal }),
+  calendar: (workspaceId: string, from: string, to: string, signal?: AbortSignal) =>
+    request<CalendarRange>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, undefined, { signal }),
   calendarFeed: (workspaceId: string) => request<{ feed: CalendarFeedView | null }>('GET', `/workspaces/${encodeURIComponent(workspaceId)}/calendar-feed`).then((r) => r.feed),
   /** Makes the person's subscription link, or a new one in place of the old; the only time the link is shown. */
   createCalendarFeed: (workspaceId: string, scope: CalendarFeedScope) => request<{ feed: CalendarFeedView; url: string }>('POST', `/workspaces/${encodeURIComponent(workspaceId)}/calendar-feed`, { scope }),

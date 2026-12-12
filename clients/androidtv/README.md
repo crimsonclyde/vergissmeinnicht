@@ -22,34 +22,48 @@ of the TV dashboard is also built at `/tv.html`.
 `/tv.html?demo=1` is an explicitly labelled scenic demo, with fictional tasks/weather
 and no API requests. The APK's **Preview offline demo** works without a VMN connection.
 
-- Remote arrows move focus; Select activates a control. Text inputs retain editing keys.
+- Use Channel Up and Channel Down to cycle through Home, News, Calendar, Apps and
+  Ambient. News and Calendar appear when their Workspace tools are enabled.
+  The translucent CH arrows on the right show both directions. Remotes with a direction
+  pad can focus and select an arrow or a page tab.
+- Home always opens with scenery and a clock. During a VMN outage it shows the local moon
+  phase and an offline message in What to do next. Apps stays available. A successful visit
+  to a Workspace with a Celestial location saves that location on the TV for moonrise,
+  moonset, sunset and public weather. A fully disconnected TV can show its last public
+  reading for up to three hours. Home retries VMN when the app returns to the foreground,
+  the network reconnects or its retry interval elapses.
+- Online weather uses the existing VMN provider, location and unit rules. Offline weather
+  uses [Open-Meteo](https://open-meteo.com/en/docs) from the TV using the cached rounded
+  coordinates. Weather will be unavailable offline until a Workspace location has loaded.
+- News shows a headline summary from the selected Workspace's published Daily Planet.
+  Select it to open the full-screen edition. Use Up and Down to read, and Back to return.
+  Calendar shows one week at a time, including projected repeating events. Home shows
+  the first three due tasks and keeps their dates and assignees visible.
+- Apps uses the dashboard header and channel controls. Select **Add apps** to choose
+  installed apps. Hold Select on a pin to manage it. VMN supports up to 12 pins. YouTube Music opens
+  the installed app when available, with YouTube as the fallback.
+- **Settings → Appearance** saves the theme and scenery independently for each VMN
+  account and Workspace on this TV. The startup logo stays in view while the TV verifies
+  the last Workspace and loads its look. Offline Home uses the last available look.
+  Galactic Guide uses the starfield and painted weather illustrations.
+- **Settings → Ambient Mode** keeps the idle delay and manual playback sound, and adds
+  **My Scenes**, **Discover** and **Import**. Open **Ambient** from the top row or by
+  changing channel, then select **Play ambient scene**.
+  Idle playback is silent and reduced motion displays a still. The existing blended
+  fireplace is the default.
 - **Menu** opens TV apps, Home and connection settings, local login removal and About.
-- **+ Apps** opens a grid with the artwork of installed TV apps. Choose one and select
-  **Pin to dashboard** to add it to the native shortcut strip. Tiles use the app's Android
-  TV banner, with an icon fallback. Open or remove any of the 12 pins from the picker or
-  hold Select on its tile. Uninstalled apps are pruned. Movie apps play in their own apps.
-- **YouTube Music** launches the installed YouTube Music app, or YouTube on Fire TV.
-  Open Music there. It does not claim auto-play, embedded playback or playback controls.
-  Returning to VMN while audio continues depends on the installed app and its account.
-- **Load weather** is an explicit per-session request using the person's existing
-  server/provider/location/unit settings. No new provider, key or location permission.
-- Moon phase, illumination, rise/set and sunset reuse VMN's local SunCalc calculation
-  behind the existing `MOON` gate and shared Workspace location. Times are estimates;
-  missing location/events are shown explicitly. Clock uses that timezone, or the weather
-  timezone, or the TV's timezone when neither is available.
-- Tasks are the first three existing overdue/today/upcoming Occurrences, deduplicated
-  by id, read only. Their due timezone and responsible person remain visible.
-  This is not a new recommendation engine and does not complete tasks.
-- Scenery cycles through existing Scotland, Triora and Germany artwork. Landscape
-  and idle choices currently last only for the open dashboard session.
-- The silent **illustrated fireplace** starts manually or after an explicitly enabled
-  five-minute idle interval. Any remote key exits. Reduced-motion mode stops the flames.
-  This is an in-app ambient mode, not Fire TV's system screensaver. VMN keeps the screen
-  on while open; system display/sleep policy can still override it.
+
+### Ambient scene catalogue and imports
+
+See the [Ambient Mode guide](ambient/README.md) for the catalogue schema, scene
+publishing, local storage, supported media and Fire TV file picker limits.
+Use `-PtvAmbientPreview=true` to build **VMN TV Ambient Preview** for side-by-side
+installation with the original offline preview. Set `-PvmnAmbientCatalogueUrl`
+when an approved catalogue is ready to use.
 
 ### Use VMN as Home
 
-Open **Menu → Use VMN as Home → Choose the system Home app** and choose VMN if the TV
+Open **TV Settings → Home button → Use VMN as Home → Choose the system Home app** and choose VMN if the TV
 offers it. On Fire TV, **Enable Fire TV Home redirect** adds an optional Accessibility
 service. Turn off any other launcher override before enabling **VMN Home redirect** in
 Accessibility. Amazon Home stays registered with the system. When its Home screen
@@ -61,8 +75,9 @@ setup screen available.
 
 Some Fire OS builds hide the Accessibility service picker. After opting in inside VMN,
 check the enabled components with `adb shell settings get secure enabled_accessibility_services`.
-On your own ADB-connected TV, the component to enable is
-`org.vergissmeinnicht.tv/org.vergissmeinnicht.tv.HomeRedirectService`. If VMN will be the
+On your own ADB-connected TV, the component to enable is the installed package name
+followed by `/org.vergissmeinnicht.tv.HomeRedirectService`. The base package is
+`org.vergissmeinnicht.tv`; the Ambient preview package is `org.vergissmeinnicht.tv.ambient`. If VMN will be the
 only enabled service, use the commands below. If other services are enabled, preserve
 their colon-separated entries and remove any competing Home override before appending VMN.
 
@@ -93,6 +108,10 @@ and excluded from source; this is a development APK, not an app-store release. U
 must use the same signing key or Android requires uninstall/reinstall. A production
 signing/release workflow and app-store publication remain separate work.
 
+Build with `-PtvPreview=true` on the Gradle invocation for a side-by-side installation
+named **VMN TV Offline Preview**. Its local login and pins start fresh. The regular package
+uses its original identifier when this property is omitted.
+
 For optional ADB installation on your own connected TV:
 
 ```sh
@@ -100,22 +119,23 @@ adb connect YOUR_TV_IP:5555
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Enable ADB/unknown-app installation on the TV as required by its firmware. Alternatively
-transfer the APK using your usual sideload tool. No ADB connection to the owner's TV was made.
+Enable ADB and unknown-app installation on the TV as required by its firmware. Alternatively
+transfer the APK using your usual sideload tool.
 
 ## Verify and extend
 
 ```sh
 pnpm --filter @vergissmeinnicht/web typecheck
 pnpm exec eslint apps/web/src/tv apps/web/src/i18n/index.ts apps/web/vite.config.ts clients/androidtv/*.mjs
-pnpm exec vitest run apps/web/src/tv/navigation.test.ts apps/web/src/moon.test.ts apps/web/src/precache-manifest.test.ts
+pnpm exec vitest run apps/web/src/tv/ambient.test.ts apps/web/src/tv/navigation.test.ts apps/web/src/moon.test.ts apps/web/src/precache-manifest.test.ts
 # Serve apps/web/dist (or app/src/main/assets) on port 3000 first:
 CHROMIUM_PATH=/usr/bin/chromium node clients/androidtv/check-dashboard.mjs
 ```
 
 The repeatable browser check uses mocked API answers, never a real account. It checks
 TV sizes 1920×1080, 1280×720 and 960×540, 320px layout, demo network isolation,
-remote focus, scenery, fireplace exit/idle/reduced motion, escaped task text,
+remote focus, scenery, fireplace exit/idle/reduced motion, the Ambient picker with
+a mocked native library, escaped task text,
 weather-off, Moon gate changes and revoked Workspace access. Android unit tests cover
 origin validation/confusion and prohibited schemes/credentials. Android lint has
 nonfatal TV-orientation, banner-raster and native string-localization warnings.
@@ -127,8 +147,10 @@ used and no server was deployed, released or changed. Full Android advisory/stor
 is not claimed by the development build.
 
 Keep future panels as bundled presentation components with a read adapter to existing
-authorized APIs. The web dashboard, focus navigation and native shortcuts are separate
-boundaries. Native app actions stay in the native strip/menu; there is no JavaScript bridge.
+authorized APIs. The web dashboard keeps the existing focus navigation. Apps and Ambient use fixed
+same-origin routes authenticated with a per-view capability. Android still controls
+the installed-app picker and launches. The dashboard has no JavaScript interface for
+invoking arbitrary native code.
 Future playback controls, custom widgets and persisted layouts need explicit
 design and tests; no downloaded plugin code or speculative framework is introduced.
 

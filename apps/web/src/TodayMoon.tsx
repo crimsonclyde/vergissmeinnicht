@@ -11,7 +11,7 @@ function EventIcon({ setting }: { setting: boolean }) {
 }
 
 /** Reusable presentation; receives absolute instants, never calculates from artwork. */
-export function CelestialCard({ now, location }: { now: Date; location: WeatherLocation | null }) {
+export function CelestialCard({ now, location, compact = false }: { now: Date; location: WeatherLocation | null; compact?: boolean }) {
   const moon = useMemo(() => moonAt(now, location), [now, location]);
   const zone = location?.timeZone;
   const event = (label: 'moon.sunrise' | 'moon.sunset' | 'moon.rise' | 'moon.set', value: Date | null, missing: 'moon.noSunrise' | 'moon.noSunset' | 'moon.noRise' | 'moon.noSet', setting: boolean) => <div className="celestial-event">
@@ -22,9 +22,19 @@ export function CelestialCard({ now, location }: { now: Date; location: WeatherL
     <div className="celestial-instrument">
       <header className="celestial-heading">{location !== null && <span>{location.name}</span>}<h3>{t('moon.heading')}</h3><i aria-hidden="true" /></header>
       <CelestialArt fraction={moon.fraction} waxing={moon.waxing} />
-      <div className="celestial-sun celestial-readings"><h4>{t('moon.sun')}</h4><dl>{event('moon.sunrise', moon.sunrise, 'moon.noSunrise', false)}{event('moon.sunset', moon.sunset, 'moon.noSunset', true)}</dl></div>
-      <div className="celestial-moon celestial-readings"><h4>{t('moon.moon')}</h4><p className="celestial-phase">{t(`moon.phase.${moon.phase}`)}</p><p className="celestial-illumination">{t('moon.illumination', { percent: formatNumber(moon.fraction * 100) })}</p><dl>{event('moon.rise', moon.rise, 'moon.noRise', false)}{event('moon.set', moon.set, 'moon.noSet', true)}</dl></div>
-      <footer className="celestial-footer">{zone !== undefined && <span className="celestial-zone">{zone}</span>}{location === null && <p>{t('moon.noLocation')}</p>}<span>{t('moon.nextFull', { date: formatMoonDateTime(moon.nextFull, zone), days: Math.ceil((moon.nextFull.getTime() - now.getTime()) / 86_400_000) })}</span></footer>
+      <div className="celestial-sun celestial-readings">
+        <h4>{t('moon.sun')}</h4>
+        {(!compact || location !== null) && <dl>{event('moon.sunrise', moon.sunrise, 'moon.noSunrise', false)}{event('moon.sunset', moon.sunset, 'moon.noSunset', true)}</dl>}
+      </div>
+      <div className="celestial-moon celestial-readings">
+        <h4>{t('moon.moon')}</h4>
+        <p className="celestial-phase">{t(`moon.phase.${moon.phase}`)}</p>
+        {!compact && <>
+          <p className="celestial-illumination">{t('moon.illumination', { percent: formatNumber(moon.fraction * 100) })}</p>
+          <dl>{event('moon.rise', moon.rise, 'moon.noRise', false)}{event('moon.set', moon.set, 'moon.noSet', true)}</dl>
+        </>}
+      </div>
+      {!compact && <footer className="celestial-footer">{zone !== undefined && <span className="celestial-zone">{zone}</span>}{location === null && <p>{t('moon.noLocation')}</p>}<span>{t('moon.nextFull', { date: formatMoonDateTime(moon.nextFull, zone), days: Math.ceil((moon.nextFull.getTime() - now.getTime()) / 86_400_000) })}</span></footer>}
     </div>
   </section>;
 }

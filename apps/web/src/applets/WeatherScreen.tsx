@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { WeatherDay, WeatherHour } from '@vergissmeinnicht/domain';
 import { formatCalendarDate, formatNumber, formatWallTime, formatWeekdayShort, t, type MessageKey } from '../i18n/index.ts';
 import { navigate, paths, Link } from '../router.tsx';
@@ -21,7 +21,7 @@ export function WeatherScreen({ onBack }: { onBack: () => void }) {
       <h1 id="weather-heading">{t('weather.heading')}</h1>
       <Link href={paths.account('weather')} className="button quiet icon-button" aria-label={t('weather.forecastSettings')} title={t('weather.forecastSettings')}><UiIcon name="settings" /></Link>
     </div>
-    {data !== null ? <WeatherPage data={data} /> : <p role="status">{loading ? t('common.loading') : message ?? t('weather.noForecast.unavailable')}</p>}
+    {data !== null ? <ForecastDetails data={data} /> : <p role="status">{loading ? t('common.loading') : message ?? t('weather.noForecast.unavailable')}</p>}
     <MobileActionBar label={t('weather.actions')} actions={[{ id: 'back', icon: 'back', label: t('common.back'), onClick: onBack }]} primary={{ id: 'settings', icon: 'settings', label: t('weather.forecastSettings'), onClick: () => navigate(paths.account('weather')) }} />
   </section>;
 }
@@ -37,7 +37,11 @@ function useWallTime(timeZone: string): string {
 }
 
 /** Every reading is text; pictures and lines only add to it. */
-function WeatherPage({ data }: { data: ShownForecast }) {
+export type ForecastSection = { id: 'now' | 'today' | 'next' | 'history'; label: string; content: ReactNode };
+export function ForecastDetails({ data, renderSections }: {
+  data: ShownForecast;
+  renderSections?: (sections: readonly ForecastSection[]) => ReactNode;
+}) {
   const { forecast, unit, history } = data;
   const [today, ...ahead] = forecast.days;
   const wall = useWallTime(data.location.timeZone);
@@ -45,11 +49,18 @@ function WeatherPage({ data }: { data: ShownForecast }) {
   const next = ahead.filter((_day, index) => data.showTomorrow || index > 0);
   // Hours belong to the first forecast day; on a day boundary (an older copy) they are not "today" any more.
   const hours = today !== undefined && wall.startsWith(today.date) ? (forecast.hours ?? []).filter((hour) => hour.time.startsWith(today.date)) : [];
-  return <div className="weather-body">
-    <WeatherNow data={data} today={today} hours={hours} wall={wall} />
-    {today !== undefined && hours.length >= 2 && <WeatherToday today={today} hours={hours} unit={unit} wall={wall} />}
-    <WeatherNextDays days={next} unit={unit} />
-    {today !== undefined && <WeatherHistory today={today.date} history={history} unit={unit} />}
+  const sections: ForecastSection[] = [
+    { id: 'now', label: t('weather.now'), content: <WeatherNow data={data} today={today} hours={hours} wall={wall} /> },
+  ];
+  if (today !== undefined && hours.length >= 2) sections.push({
+    id: 'today', label: t('weather.today'), content: <WeatherToday today={today} hours={hours} unit={unit} wall={wall} />,
+  });
+  if (next.length > 0) sections.push({ id: 'next', label: t('weather.nextDays'), content: <WeatherNextDays days={next} unit={unit} /> });
+  if (today !== undefined) sections.push({
+    id: 'history', label: t('weather.history.heading'), content: <WeatherHistory today={today.date} history={history} unit={unit} />,
+  });
+  return renderSections ? renderSections(sections) : <div className="weather-body">
+    {sections.map(({ id, content }) => <Fragment key={id}>{content}</Fragment>)}
   </div>;
 }
 

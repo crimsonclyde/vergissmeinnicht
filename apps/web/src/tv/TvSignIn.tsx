@@ -106,8 +106,10 @@ export function TvSignIn({ onSignedIn }: { onSignedIn: (user: CurrentUser) => vo
     </> : <>
       <p>Sign in on your phone or laptop to connect this TV. You can also use your password.</p>
       {issue && <p role="alert">{issue}</p>}
-      <button onClick={() => { void start(); }} disabled={starting}>{starting ? 'Getting a code…' : 'Get a TV code'}</button>
-      <button onClick={() => { startRequest.current?.abort(); startRequest.current = null; setStarting(false); setIssue(''); setUsingPassword(true); }}>Use password</button>
+      <div className="tv-controls tv-auth-actions">
+        <button onClick={() => { void start(); }} disabled={starting}>{starting ? 'Getting a code…' : 'Get a TV code'}</button>
+        <button onClick={() => { startRequest.current?.abort(); startRequest.current = null; setStarting(false); setIssue(''); setUsingPassword(true); }}>Use password</button>
+      </div>
     </>}
   </section>;
 }

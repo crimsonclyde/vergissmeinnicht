@@ -9980,3 +9980,190 @@ browser approval. [TV sign-in security](security.md#tv-sign-in-by-code-513-2026-
 records origin, session, MFA, expiration, logging and rate-limit checks. Code sign-in
 requires updating the VMN server; there is no migration or production deployment in
 this change. Owner release count stays 81; next remains 82.
+
+### 51.4 — Offline dashboard, TV pages and screensaver settings (2026-12-11)
+
+Implemented the scenic offline Home with local clock and Moon, a saved Workspace location
+for public weather and local rise/set times, and an offline message in What to do next.
+Channel buttons or page controls move through Home, The Daily Planet, Calendar and native
+Apps. The Planet and Calendar use existing server-authorized tools and stop displaying
+Workspace data during an outage. Home and Apps remain available. Themes and scenes are
+saved per Workspace and account. The screensaver has scene, delay, sound and preview
+settings. The existing 1080p fireplace clip uses a blended video and audio seam. The local
+clip catalog accepts additional 4K MP4 media; the owner is selecting the additional clips.
+
+Security surface changed. See the [TV offline and media review](security.md#tv-offline-location-read-only-pages-and-bundled-screensaver-media-514-2026-12-11).
+
+Checks covered the production web build, TypeScript, ESLint, eleven focused Vitest tests,
+and the Chromium suite against the packaged assets. The suite exercised layout, page order,
+private data clearing and restoration, mocked no-VMN and no-internet weather, theme isolation,
+video playback, reduced motion, idle activation, password and code sign-in, and Workspace gates.
+Android debug assembly, lint, JVM tests and APK signature/integrity checks passed. The preview
+is side-by-side. Physical remote and video playback through a full loop, a real VMN outage
+with public internet, and performance with the additional 4K media remain device checks.
+
+**Channel controls follow-up (2026-12-11):** A translucent CH control on the right edge
+shows the page cycle on Home, The Daily Planet, Calendar and native Apps. Both arrows can
+be selected with a direction pad. They follow the same order as the hardware Channel keys,
+including the Home and Apps cycle during an outage. Browser checks verified TV layouts,
+focus and selection, both directions, and offline navigation. Web build, typecheck, lint
+and focused navigation tests passed. Android assembly, lint and JVM tests cover the native
+implementation. Physical remote behavior remains a device check. No security surface
+change. The preview build used a separate checkout snapshot during fireplace work.
+
+### 51.5 — Ambient Mode and scene picker (2026-12-11)
+
+Extended the existing TV settings and screensaver with My Scenes, Discover and Import.
+The blended fireplace stays the default. Channel controls, offline Home and separate
+Workspace scenery carry forward. Manual audio offers mute, original or separate
+audio and volume. Local playback runs without a VMN connection. A configurable,
+versioned HTTPS catalogue, private Android storage and native surface playback
+support downloadable and personal H.264 and HEVC MP4 files. The side-by-side
+Ambient preview ships with an empty catalogue endpoint. See the [Ambient guide and
+publishing example](../../clients/androidtv/ambient/README.md).
+
+Checks cover the production web build, TypeScript, ESLint, focused Vitest tests,
+the packaged Chromium dashboard, Android debug assembly, lint and JVM tests.
+The browser exercised remote focus, Back, activation across reload, progress,
+cancel/retry, removal, cached Discover and a missing file picker with a mocked
+native library. JVM tests covered catalogue validation and quality selection,
+corruption, disk preflight, cancellation and offline file availability across
+restart. The APK signature and archive integrity were verified, and the bundled
+fireplace file was compared with the offline preview.
+
+**Security surface changed:** yes, local native actions, outbound catalogue and asset
+requests, and device-private imported media. [TV Ambient security review](security.md#tv-ambient-mode-and-private-media-515-2026-12-11)
+covers the behavior and hardware checks. Fire TV and Android TV device verification
+remains for the picker and USB, native playback, 4K/HEVC, audio seams and a real
+disconnect. No catalogue publishing, release or live deployment occurred.
+
+**Sign-in spacing follow-up:** Separated Get a TV code and Use password by 20 CSS
+pixels, with wrapping at narrow widths. The browser check measures the gap and
+uses the D-pad to focus and select the password button. Security surface unchanged.
+
+**Workspace picker spacing follow-up:** Workspace buttons use the same gap as the
+sign-in actions. The picker follows the dashboard gutter to leave space for the
+Channel rail. The browser check measures both gaps at 1080p, 720p and 540p and
+exercises focus and selection with the D-pad. Security surface unchanged.
+
+**Local Ambient and remote navigation follow-up:** Moved manual Ambient Mode into
+the top page controls and replaced the idle dropdown with focusable delay buttons.
+Daily Planet keeps its heading and headline paging in view while the edition scrolls
+in either direction with the D-pad. Discover also offers three bundled, silent
+samples authored from VMN's Places artwork that can be previewed and activated
+offline. Checks exercise the full dashboard, D-pad delay and reading, headline
+paging, and sample preview and activation across reload. No new security surface.
+
+### 51.6 — TV News reader, shared Apps header and startup (2026-12-11)
+
+The News tab shows a published Daily Planet summary that opens into a full-screen
+paper layout. The reader scrolls both ways with the D-pad and Back restores focus
+to the summary. Apps now uses the same header and centred Channel rail as Home.
+Android continues to manage pins, artwork, and app launches. Ambient is included
+in the Channel cycle in both directions. The startup logo stays visible while
+VMN resolves the active Workspace and its theme. The Galactic Guide starfield
+and painted weather are restored, and the temperature uses one degree marker
+with the configured unit.
+
+Checks cover the packaged TV dashboard, including the reader, local Apps actions,
+startup gating, the channel cycle, online Celsius and Fahrenheit formatting,
+and Galactic artwork. Android assembly, lint and JVM tests cover the updated APK.
+**Security surface changed:** Apps gained bounded local display and action routes.
+The [TV Apps security notes](security.md#tv-apps-and-news-reader-516-2026-12-11)
+describe the boundary. No VMN server change, catalogue publishing or release.
+
+Fire TV smoke check over Wi-Fi verified the startup logo, restored Galactic
+artwork and single Celsius marker, Channel navigation through Ambient and Apps,
+the shared Apps header, and the News reader returning focus to its summary
+after Back. The installed APK was checked against the built file.
+
+### 51.7 — Galactic Home, front page and bundled Ambient motion (2026-12-11)
+
+Restored the Galactic Guide's full-width arrangement of illustrated clock, Weather,
+Celestial and agenda cards. The analog hands and digital clock use the same
+Workspace time zone. The Daily Planet's front page now carries the edition
+masthead, date, headline summaries and published weather in one card. The
+full-screen reader uses the same decorated initial and shows the date once.
+
+Ambient lists the playable videos directly. The four owner-supplied scene references
+were used to render compact, silent 720p motion loops. The same images are available
+as one rotating slideshow. The fireplace and previously saved scene IDs carry
+forward. See the [Ambient guide](../../clients/androidtv/ambient/README.md).
+
+Checks cover the packaged dashboard, Galactic layout, published weather and duplicate
+masthead suppression, bundled MP4 playback, slideshow rotation and Android assembly,
+lint and JVM tests. **Security surface unchanged.** All added media is local. The
+reader uses the existing authorized published edition response.
+
+### 51.8 TV app shortcuts and launcher artwork (2026-12-11)
+
+The TV apps picker skips VMN's own builds, including older previews. Existing
+installs stay available in the Fire TV launcher. Add apps comes after the
+shortcuts and YouTube Music, with a centered plus on a full-size tile. The APK
+uses the VMN flower for its launcher icon and TV banner.
+
+### 51.9 TV Home tools and Celestial card (2026-12-11)
+
+The clock, weather, Celestial and agenda cards open full-screen tools with the
+remote. Back restores focus to the Home card. Clock uses the shared stopwatch and
+timer, including elapsed time across navigation. Weather uses the existing forecast
+screen and a five-day public forecast when VMN is unreachable. The Home Moon card
+uses the Web app's Celestial instrument and the larger view adds daylight duration.
+What to do next opens the existing reminder groups in a read-only Workspace view.
+
+Follow-up for the TV display uses translucent midnight-blue Home cards that
+let the scenery show through, with shorter Galactic cards on short screens.
+The Reminders view has a night observatory illustration, more readable dates,
+and a separate section for completed items.
+
+### 51.10 TV Home and detail views (2026-12-11)
+
+Galactic Home uses equal-height card rows. The compact Celestial card keeps the
+art, Sun times and Moon phase, with the remaining readings in the enlarged view.
+Home and its full-screen tools share the scenery, scrim and translucent card
+surface. The opening and Back animations follow the selected card. Weather uses
+a directional carousel for its available forecast sections. Channel keys switch
+forecast cards inside Weather and retain their page navigation elsewhere.
+
+### 51.11 TV navigation icons and channel hints (2026-12-11)
+
+The shared TV header uses the app's Tabler icons and puts Settings next to
+Ambient. Home has more room below the header. The page and forecast channel
+markers are plain text hints. The remote's channel keys still move between pages
+and forecast cards, and the forecast tabs remain selectable.
+
+TV header refinement uses icon-only navigation with accessible names and the Web
+app's accented V, M and N wordmark. The main CH hint stacks its arrows vertically
+in translucent gray. Home leaves more space above the first card row. The compact Celestial card aligns each Sun label with its time.
+
+The Daily Planet masthead uses an UnifrakturMaguntia initial in the front page
+and full reader. The TV packages Google's single-letter WOFF2 and its SIL Open
+Font License, so the initial renders offline.
+
+Clock, Stopwatch and Timer share Weather's remote-operated carousel. The clock
+tools keep timing and laps as the cards change. TV Settings opens the existing
+native Home controls, including Fire TV's opt-in Home redirect.
+
+The TV clock tools use a shorter clock layout and place the timer duration
+beside the countdown on TV-width screens. The carousel frame uses the card
+border, with remote focus shown on individual controls.
+
+### 51.12 Offline TV development checkpoint (2026-12-12)
+
+Preserve the current WebApp, Android shell, Ambient library, offline media and
+TV controls before repository extraction. Pairing and access revocation are
+already in the branch history through 089d89e. The TV changes extend the native
+media, app and weather boundaries described in security.md. This checkpoint
+adds no further runtime changes and makes no release or deployment.
+
+Verification in an isolated source copy with the installed dependencies passed
+web type checking, targeted ESLint, Vite build (large chunk warning), TV asset
+preparation, packaged Chromium dashboard and Ambient checks, example catalogue
+schema validation and media comparison. All 586 selected Vitest tests across
+71 files passed outside the sandbox, including TV pairing, route checks and
+database tests. Inside the sandbox the newer-database CLI test repeatedly
+received empty stderr instead of its expected refusal message (585/586).
+
+Android SDK 35 was unavailable, so Android assembly, lint and JVM tests were
+not rerun. Physical remote, Home, USB, offline recovery and extended playback
+checks remain open as described in clients/androidtv and its ambient README.

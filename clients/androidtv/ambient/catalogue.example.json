@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "scenes": [
+    {
+      "id": "example-coast",
+      "version": 1,
+      "title": { "en": "Example coast", "de": "Beispielküste" },
+      "description": {
+        "en": "Fictional example with 1080p and UHD encodes.",
+        "de": "Fiktives Beispiel mit 1080p- und UHD-Versionen."
+      },
+      "category": "Nature",
+      "seasons": ["winter"],
+      "loop": "seamless",
+      "thumbnail": {
+        "url": "https://media.example.invalid/example-coast/v1/thumbnail.webp",
+        "bytes": 62000,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "variants": [
+        {
+          "url": "https://media.example.invalid/example-coast/v1/1080p-avc.mp4",
+          "bytes": 52000000,
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "codec": "h264",
+          "width": 1920,
+          "height": 1080,
+          "fps": 30,
+          "durationMs": 60000,
+          "hasAudio": true
+        },
+        {
+          "url": "https://media.example.invalid/example-coast/v1/2160p-hevc.mp4",
+          "bytes": 105000000,
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "codec": "hevc",
+          "width": 3840,
+          "height": 2160,
+          "fps": 30,
+          "durationMs": 60000,
+          "hasAudio": true
+        }
+      ],
+      "preview": {
+        "url": "https://media.example.invalid/example-coast/v1/preview.mp4",
+        "bytes": 3400000,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "codec": "h264",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "durationMs": 15000,
+        "hasAudio": true
+      },
+      "audio": {
+        "url": "https://media.example.invalid/example-coast/v1/surf.m4a",
+        "bytes": 2700000,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "attribution": {
+        "artist": "Fictional fixture artist",
+        "sourceUrl": "https://media.example.invalid/example-coast/source",
+        "licence": "CC0-1.0",
+        "licenceUrl": "https://media.example.invalid/example-coast/rights"
+      }
+    }
+  ]
+}

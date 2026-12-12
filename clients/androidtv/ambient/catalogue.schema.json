@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VMN Ambient scene catalogue v1",
+  "type": "object",
+  "required": ["schemaVersion", "scenes"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "scenes": { "type": "array", "maxItems": 80, "items": { "$ref": "#/$defs/scene" } }
+  },
+  "$defs": {
+    "httpsUrl": { "type": "string", "maxLength": 2048, "pattern": "^https://" },
+    "asset": {
+      "type": "object",
+      "required": ["url", "bytes", "sha256"],
+      "properties": {
+        "url": { "$ref": "#/$defs/httpsUrl" },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 8589934592 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "video": {
+      "allOf": [
+        { "$ref": "#/$defs/asset" },
+        {
+          "required": ["codec", "width", "height", "fps", "durationMs", "hasAudio"],
+          "properties": {
+            "codec": { "enum": ["h264", "hevc"] },
+            "width": { "type": "integer", "minimum": 1, "maximum": 3840 },
+            "height": { "type": "integer", "minimum": 1, "maximum": 2160 },
+            "fps": { "type": "integer", "minimum": 1, "maximum": 120 },
+            "durationMs": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+            "hasAudio": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "translations": {
+      "type": "object",
+      "required": ["en"],
+      "maxProperties": 32,
+      "propertyNames": { "pattern": "^[a-zA-Z0-9-]{2,35}$" }
+    },
+    "scene": {
+      "type": "object",
+      "required": ["id", "version", "title", "description", "category", "seasons", "loop", "thumbnail", "variants", "preview", "attribution"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,52}$" },
+        "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "title": { "$ref": "#/$defs/translations", "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 100 } },
+        "description": { "$ref": "#/$defs/translations", "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 600 } },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "seasons": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 30 } },
+        "loop": { "enum": ["seamless", "repeat"] },
+        "thumbnail": {
+          "$ref": "#/$defs/asset",
+          "properties": { "bytes": { "maximum": 393216 } }
+        },
+        "variants": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/video" } },
+        "preview": {
+          "$ref": "#/$defs/video",
+          "properties": {
+            "codec": { "const": "h264" },
+            "width": { "maximum": 1280 },
+            "height": { "maximum": 720 },
+            "durationMs": { "maximum": 30000 },
+            "bytes": { "maximum": 25165824 }
+          }
+        },
+        "audio": { "$ref": "#/$defs/asset" },
+        "attribution": {
+          "type": "object",
+          "required": ["artist", "sourceUrl", "licence", "licenceUrl"],
+          "properties": {
+            "artist": { "type": "string", "minLength": 1, "maxLength": 160 },
+            "sourceUrl": { "$ref": "#/$defs/httpsUrl" },
+            "licence": { "enum": ["CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "Public-Domain"] },
+            "licenceUrl": { "$ref": "#/$defs/httpsUrl" }
+          }
+        }
+      }
+    }
+  }
+}

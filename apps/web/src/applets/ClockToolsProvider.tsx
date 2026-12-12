@@ -1,8 +1,9 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { idleTiming, type Timing } from './clock-tools.ts';
 
-type Mode = 'clock' | 'stopwatch' | 'timer';
-interface ClockTools { mode: Mode; stopwatch: Timing; timer: Timing; minutes: number; laps: readonly number[] }
+export const clockModes = ['clock', 'stopwatch', 'timer'] as const;
+export type ClockMode = typeof clockModes[number];
+interface ClockTools { mode: ClockMode; stopwatch: Timing; timer: Timing; minutes: number; laps: readonly number[] }
 const ClockToolsContext = createContext<{ state: ClockTools; update: (change: Partial<ClockTools>) => void } | null>(null);
 
 /** Account-keyed memory only: navigation keeps timers; reload/sign-out drops them. No notifications. */

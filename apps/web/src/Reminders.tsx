@@ -9,19 +9,9 @@ import { UiIcon } from './ui-icons.tsx';
 import { UndoNotice, type Undoable } from './UndoNotice.tsx';
 import { DayStamp, firstOfDay } from './Timeline.tsx';
 import { todayIn } from './schedule-dates.ts';
+import { remindersView } from './reminders-view.ts';
 
 const REFRESH_MS = 30_000;
-const isReminder = (item: Occurrence) => item.schedule.kind === 'REMINDER';
-
-/** The Reminders of a Workspace overview, by section (kept apart for tests). */
-export function remindersView(home: Pick<HomeOverview, 'overdue' | 'today' | 'upcoming' | 'recentlyDone'>) {
-  return {
-    overdue: home.overdue.filter(isReminder),
-    today: home.today.filter(isReminder),
-    upcoming: home.upcoming.filter(isReminder),
-    done: home.recentlyDone.filter(isReminder),
-  };
-}
 
 /**
  * Reminders (15.3): the place for standalone obligations without steps — overdue, today and the next

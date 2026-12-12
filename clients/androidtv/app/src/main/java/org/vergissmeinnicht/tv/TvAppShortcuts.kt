@@ -7,11 +7,11 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ResolveInfo
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -22,17 +22,20 @@ import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.GridView
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
 
 /** Local artwork and launch targets come only from the platform's installed TV app list. */
-internal class TvAppShortcuts(private val activity: Activity, private val preferences: SharedPreferences) {
+internal class TvAppShortcuts(
+    private val activity: Activity, private val preferences: SharedPreferences, private val onPinsChanged: () -> Unit,
+) {
     private val packageManager = activity.packageManager
-    private var strip: LinearLayout? = null
 
     private data class TvApp(val info: ResolveInfo, val label: String) {
         val packageId: String get() = info.activityInfo.packageName
@@ -41,7 +44,10 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
     private fun installedApps(): List<TvApp> {
         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
         return packageManager.queryIntentActivities(query, 0)
-            .filter { it.activityInfo.packageName != activity.packageName }
+            .filterNot {
+                val id = it.activityInfo.packageName
+                id == activity.packageName || id == VMN_PACKAGE || id.startsWith("$VMN_PACKAGE.")
+            }
             .map { TvApp(it, it.loadLabel(packageManager).toString()) }
             .sortedBy { it.label.lowercase() }
             .distinctBy { it.packageId }
@@ -49,52 +55,57 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
 
     private fun pins(): Set<String> = preferences.getStringSet("pins", emptySet()).orEmpty()
 
-    fun createStrip(): View {
-        val row = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(20), dp(4), dp(20), dp(4))
-        }
-        strip = row
-        renderStrip(installedApps())
-        return HorizontalScrollView(activity).apply {
-            setBackgroundColor(PANEL)
-            isHorizontalScrollBarEnabled = false
-            addView(row)
-        }
-    }
-
-    fun detachStrip() {
-        strip = null
-    }
-
-    private fun renderStrip(apps: List<TvApp>, focusApps: Boolean = false) {
-        val row = strip ?: return
+    fun dashboardState(): JSONObject {
+        val installed = installedApps()
         val saved = pins()
-        val pinned = apps.filter { it.packageId in saved }
-        if (pinned.size != saved.size) preferences.edit().putStringSet("pins", pinned.map { it.packageId }.toSet()).apply()
-        row.removeAllViews()
-        fun addTile(label: String, app: TvApp?, symbol: String, action: () -> Unit): View {
-            val tile = tile(label, app, symbol, large = false).apply {
-                isFocusable = true
-                background = tileBackground()
-                setOnClickListener { action() }
+        fun tileInfo(id: String, label: String, hasArt: Boolean) =
+            JSONObject().put("id", id).put("label", label.take(140)).put("hasArt", hasArt)
+        val tiles = installed.filter { it.packageId in saved }.take(MAX_PINS)
+            .map { tileInfo(it.packageId, it.label, true) }
+        return JSONObject().put("pins", JSONArray(tiles))
+            .put("music", tileInfo("music", "YouTube Music", musicApp(installed) != null))
+    }
+
+    private fun musicPackage(apps: List<TvApp>) = MUSIC_PACKAGES.firstOrNull { id ->
+        apps.any { it.packageId == id } || packageManager.getLaunchIntentForPackage(id) != null
+    }
+
+    private fun musicApp(apps: List<TvApp>) = musicPackage(apps)?.let { id -> apps.find { it.packageId == id } }
+
+    fun openMusic() {
+        val id = musicPackage(installedApps())
+        if (id == null) message("Install YouTube or YouTube Music. In YouTube, open Music.")
+        else launch(id)
+    }
+
+    fun openPin(packageId: String, manage: Boolean) {
+        if (packageId !in pins()) return
+        val app = installedApps().find { it.packageId == packageId } ?: return
+        if (manage) appActions(app) else launch(app.packageId)
+    }
+
+    fun dashboardArt(id: String): ByteArray? {
+        val pinned = pins()
+        if (id != "music" && id !in pinned) return null
+        val apps = installedApps()
+        val app = if (id == "music") musicApp(apps) else apps.find { it.packageId == id }
+        if (app == null) return null
+        val banner = app.info.activityInfo.loadBanner(packageManager)
+        val art = banner ?: app.info.loadIcon(packageManager)
+        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        return try {
+            val width = art.intrinsicWidth.coerceAtLeast(1)
+            val height = art.intrinsicHeight.coerceAtLeast(1)
+            val limit = if (banner == null) 136.0 else 180.0
+            val scale = minOf(320.0 / width, limit / height)
+            val left = (320 - width * scale) / 2
+            val top = (180 - height * scale) / 2
+            art.setBounds(left.roundToInt(), top.roundToInt(), (320 - left).roundToInt(), (180 - top).roundToInt())
+            art.draw(Canvas(bitmap))
+            ByteArrayOutputStream().use { output ->
+                if (bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) output.toByteArray() else null
             }
-            row.addView(tile, LinearLayout.LayoutParams(dp(132), dp(72)).apply { marginEnd = dp(8) })
-            return tile
-        }
-        val add = addTile("+ Apps", null, "+", ::showPicker)
-        for (app in pinned) {
-            val tile = addTile(app.label, app, "", { launch(app.packageId) })
-            tile.setOnLongClickListener { appActions(app); true }
-        }
-        val musicId = MUSIC_PACKAGES.firstOrNull { id ->
-            apps.any { it.packageId == id } || packageManager.getLaunchIntentForPackage(id) != null
-        }
-        addTile("YouTube Music", apps.firstOrNull { it.packageId == musicId }, "♫") {
-            if (musicId == null) message("Install YouTube or YouTube Music. In YouTube, open Music.")
-            else launch(musicId)
-        }
-        if (focusApps) add.requestFocus()
+        } finally { bitmap.recycle() }
     }
 
     fun showPicker() {
@@ -122,7 +133,7 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
                 override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
                     val app = getItem(position)
                     val pinned = app.packageId in saved
-                    return tile(app.label, app, "", large = true, pinned = pinned).apply {
+                    return tile(app, pinned).apply {
                         layoutParams = AbsListView.LayoutParams(MATCH_PARENT, dp(106))
                         background = card(TILE, Color.TRANSPARENT)
                     }
@@ -156,13 +167,14 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
         val options = if (fromPicker) arrayOf(pinLabel, "Open app") else arrayOf("Open app", pinLabel)
         val dialog = AlertDialog.Builder(activity).setTitle(app.label).setItems(options) { _, choice ->
             if (options[choice] == pinLabel) {
-                val next = pins().toMutableSet()
+                val installed = installedApps().mapTo(mutableSetOf()) { it.packageId }
+                val next = pins().filterTo(mutableSetOf()) { it in installed }
                 if (!next.remove(app.packageId)) {
                     if (next.size >= MAX_PINS) { message("Up to $MAX_PINS apps can be pinned"); return@setItems }
                     next.add(app.packageId)
                 }
                 preferences.edit().putStringSet("pins", next).apply()
-                renderStrip(installedApps(), focusApps = true)
+                onPinsChanged()
             } else launch(app.packageId)
         }.setNegativeButton(if (fromPicker) "Back to apps" else "Close") { _, _ -> if (fromPicker) showPicker() }
             .create()
@@ -170,7 +182,8 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
         dialog.show()
     }
 
-    private fun tile(label: String, app: TvApp?, symbol: String, large: Boolean, pinned: Boolean = false): LinearLayout {
+    private fun tile(app: TvApp, pinned: Boolean): LinearLayout {
+        val label = app.label
         return LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -181,8 +194,8 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
                 background = card(ART, Color.TRANSPARENT, radius = 6)
                 clipToOutline = true
             }
-            val banner = app?.info?.activityInfo?.loadBanner(packageManager)
-            val icon = if (banner == null) app?.info?.loadIcon(packageManager) else null
+            val banner = app.info.activityInfo.loadBanner(packageManager)
+            val icon = if (banner == null) app.info.loadIcon(packageManager) else null
             if (banner != null || icon != null) {
                 val image = ImageView(activity).apply {
                     setImageDrawable(banner ?: icon)
@@ -192,8 +205,8 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
                 art.addView(image, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             } else {
                 art.addView(TextView(activity).apply {
-                    text = symbol.ifEmpty { label.take(1) }
-                    textSize = if (large) 29f else 25f
+                    text = label.take(1)
+                    textSize = 29f
                     setTextColor(FOCUS)
                     gravity = Gravity.CENTER
                 }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -210,10 +223,10 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
                     marginEnd = dp(3)
                 })
             }
-            addView(art, LinearLayout.LayoutParams(MATCH_PARENT, dp(if (large) 75 else 45)))
+            addView(art, LinearLayout.LayoutParams(MATCH_PARENT, dp(75)))
             addView(TextView(activity).apply {
                 text = label
-                textSize = if (large) 14f else 12f
+                textSize = 14f
                 gravity = Gravity.CENTER
                 setTextColor(ColorStateList.valueOf(Color.WHITE))
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -242,13 +255,8 @@ internal class TvAppShortcuts(private val activity: Activity, private val prefer
         setStroke(dp(2), stroke)
     }
 
-    private fun tileBackground(): Drawable = StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), card(TILE, FOCUS))
-        addState(intArrayOf(android.R.attr.state_pressed), card(TILE, FOCUS))
-        addState(intArrayOf(), card(TILE, Color.TRANSPARENT))
-    }
-
     private companion object {
+        const val VMN_PACKAGE = "org.vergissmeinnicht.tv"
         const val MAX_PINS = 12
         val PANEL = Color.rgb(16, 33, 37)
         val TILE = Color.rgb(31, 54, 59)

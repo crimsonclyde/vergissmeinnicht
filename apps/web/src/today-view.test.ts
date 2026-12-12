@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Occurrence, RunSummary, Schedule } from './api.ts';
-import { remindersView } from './Reminders.tsx';
+import { remindersView } from './reminders-view.ts';
 import { firstName, greetingKey, todayHero, todayRing, todayView } from './Today.tsx';
 
 

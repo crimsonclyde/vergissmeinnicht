@@ -55,7 +55,9 @@ export function thirdPartyNotices(): Plugin {
           if (root !== null && !root.includes(`${sep}@vergissmeinnicht${sep}`) && !dirname(root).endsWith(`${sep}@vergissmeinnicht`)) roots.add(root);
         }
       }
-      this.emitFile({ type: 'asset', fileName: 'third-party-notices.txt', source: noticesFor(roots) });
+      const initialFontLicense = readFileSync(new URL('./src/tv/unifrakturmaguntia-OFL.txt', import.meta.url), 'utf8').trim();
+      const fontNotice = `${'='.repeat(72)}\nUnifrakturMaguntia (OFL-1.1)\n\n${initialFontLicense}\n`;
+      this.emitFile({ type: 'asset', fileName: 'third-party-notices.txt', source: `${noticesFor(roots)}\n${fontNotice}` });
     },
   };
 }
